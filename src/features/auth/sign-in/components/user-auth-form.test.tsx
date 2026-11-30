@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, type RenderResult } from 'vitest-browser-react'
 import { type Locator, userEvent } from 'vitest/browser'
-import { UserAuthForm } from './user-auth-form'
+import { LOGIN_LOCKOUT_DEADLINE_KEY, UserAuthForm } from './user-auth-form'
 import { resolveUserRole } from '@/lib/role-utils'
 import { getRoleHomePath } from '@/stores/use-role-store'
 
@@ -63,6 +63,15 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 })
 
 describe('UserAuthForm', () => {
+  beforeEach(() => {
+    window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+  })
+
+  afterEach(() => {
+    window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+    vi.useRealTimers()
+  })
+
   describe('Rendering without redirectTo', () => {
     let screen: RenderResult
     let emailInput: Locator
@@ -216,6 +225,216 @@ describe('UserAuthForm', () => {
       await expect
         .element(screen.getByText(/Terlalu banyak percobaan gagal/i))
         .toBeInTheDocument()
+      await expect
+        .element(screen.getByRole('button', { name: /Tunggu 30 detik/i }))
+        .toBeDisabled()
+      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).not.toBeNull()
+    })
+
+    it('follows Retry-After header from 429 response and stores deadline epoch ms', async () => {
+      vi.useFakeTimers()
+      const baseNow = 1_700_000_000_000
+      vi.setSystemTime(baseNow)
+
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockRejectedValueOnce({
+        response: {
+          status: 429,
+          headers: { 'retry-after': '45' },
+          data: { message: 'Too Many Requests' },
+        },
+      })
+
+      const screen = await render(<UserAuthForm />)
+      await userEvent.fill(screen.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(screen.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(screen.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i }))
+
+      await expect
+        .element(screen.getByRole('button', { name: /Tunggu 45 detik/i }))
+        .toBeDisabled()
+      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
+        String(baseNow + 45_000)
+      )
+      await screen.unmount()
+      vi.useRealTimers()
+    })
+
+    it('locks the form for 30 seconds after 5 consecutive failed attempts', async () => {
+      vi.useFakeTimers()
+      const baseNow = 1_700_000_000_000
+      vi.setSystemTime(baseNow)
+
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockRejectedValue({
+        response: {
+          status: 401,
+          data: { message: 'Username atau password salah' },
+        },
+      })
+
+      const screen = await render(<UserAuthForm />)
+      const emailInput = screen.getByRole('textbox', { name: /(Username|Email)/i })
+      const passwordInput = screen.getByLabelText(/^(Kata Sandi|Password)$/i)
+      const signInButton = screen.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i })
+
+      await userEvent.fill(emailInput, 'admin@skoolia.id')
+      await userEvent.fill(passwordInput, 'salah1234')
+
+      for (let i = 0; i < 4; i += 1) {
+        await userEvent.click(signInButton)
+        await expect.element(signInButton).toBeEnabled()
+      }
+
+      await userEvent.click(signInButton)
+
+      await expect
+        .element(screen.getByRole('button', { name: /Tunggu 30 detik/i }))
+        .toBeDisabled()
+      await expect
+        .element(screen.getByRole('alert'))
+        .toHaveTextContent(/30 detik/i)
+      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
+        String(baseNow + 30_000)
+      )
+      await screen.unmount()
+      vi.useRealTimers()
+    })
+
+    it('persists remaining lockout countdown across remount (refresh) using storage deadline', async () => {
+      vi.useFakeTimers()
+      const baseNow = 1_700_000_000_000
+      vi.setSystemTime(baseNow)
+
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockRejectedValueOnce({
+        response: {
+          status: 429,
+          headers: { 'Retry-After': '30' },
+          data: { message: 'Too Many Requests' },
+        },
+      })
+
+      const firstMount = await render(<UserAuthForm />)
+      await userEvent.fill(firstMount.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(firstMount.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(firstMount.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i }))
+
+      await expect
+        .element(firstMount.getByRole('button', { name: /Tunggu 30 detik/i }))
+        .toBeDisabled()
+
+      await firstMount.unmount()
+
+      // Simulasikan 12 detik berlalu sebelum halaman di-refresh
+      vi.setSystemTime(baseNow + 12_000)
+
+      const remounted = await render(<UserAuthForm />)
+      await expect
+        .element(remounted.getByRole('alert'))
+        .toHaveTextContent(/18 detik/i)
+      await expect
+        .element(remounted.getByRole('button', { name: /Tunggu 18 detik/i }))
+        .toBeDisabled()
+      await remounted.unmount()
+      vi.useRealTimers()
+    })
+
+    it('rejects submit before deadline and accepts submit after deadline without refresh', async () => {
+      vi.useFakeTimers()
+      const baseNow = 1_700_000_000_000
+      vi.setSystemTime(baseNow)
+      window.sessionStorage.setItem(
+        LOGIN_LOCKOUT_DEADLINE_KEY,
+        String(baseNow + 5_000)
+      )
+
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockClear()
+      vi.mocked(apiClient.post).mockResolvedValueOnce({
+        data: {
+          code: 200,
+          status: 'SUCCESS',
+          message: 'Login berhasil',
+          data: {
+            token: 'mock-test-token',
+            user: {
+              id: 1,
+              nama: 'Petugas Test',
+              email: 'admin@skoolia.id',
+              currentRole: 'admin',
+              roles: ['ROLE_ADMIN'],
+              sekolah: { id: 10, nama: 'SMA Negeri 1 SKOOLIA' },
+            },
+          },
+        },
+      })
+
+      const screen = await render(<UserAuthForm />)
+      const lockedButton = screen.getByRole('button', { name: /Tunggu 5 detik/i })
+      await expect.element(lockedButton).toBeDisabled()
+
+      // Paksa dispatch submit sebelum deadline lewat: harus tetap ditolak di onSubmit
+      const formEl = screen.container.querySelector('form')
+      expect(formEl).not.toBeNull()
+      formEl!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await vi.advanceTimersByTimeAsync(50)
+      expect(apiClient.post).not.toHaveBeenCalled()
+
+      // Majukan waktu melewati deadline -> tombol kembali aktif tanpa refresh & storage dibersihkan
+      await vi.advanceTimersByTimeAsync(5_250)
+
+      const activeButton = screen.getByRole('button', { name: /^Masuk$/i })
+      await expect.element(activeButton).toBeEnabled()
+      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+
+      await userEvent.fill(screen.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(screen.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(activeButton)
+
+      await vi.waitFor(() => expect(apiClient.post).toHaveBeenCalledOnce())
+      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+      await screen.unmount()
+      vi.useRealTimers()
+    })
+
+    it('clears persisted lockout deadline on successful login', async () => {
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockClear()
+      vi.mocked(apiClient.post).mockResolvedValueOnce({
+        data: {
+          code: 200,
+          status: 'SUCCESS',
+          message: 'Login berhasil',
+          data: {
+            token: 'mock-test-token',
+            user: {
+              id: 1,
+              nama: 'Petugas Test',
+              email: 'admin@skoolia.id',
+              currentRole: 'admin',
+              roles: ['ROLE_ADMIN'],
+              sekolah: { id: 10, nama: 'SMA Negeri 1 SKOOLIA' },
+            },
+          },
+        },
+      })
+
+      const screen = await render(<UserAuthForm />)
+      // Simulasikan sisa deadline yang baru saja kedaluwarsa masih tertinggal di storage
+      window.sessionStorage.setItem(
+        LOGIN_LOCKOUT_DEADLINE_KEY,
+        String(Date.now() - 1_000)
+      )
+
+      await userEvent.fill(screen.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(screen.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(screen.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i }))
+
+      await vi.waitFor(() => expect(apiClient.post).toHaveBeenCalledOnce())
+      await vi.waitFor(() =>
+        expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+      )
     })
   })
 })
