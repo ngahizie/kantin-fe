@@ -391,7 +391,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({
               }`}
             >
               <Banknote className='h-3.5 w-3.5 shrink-0' />
-              <span>Tunai (Tamu)</span>
+              <span>Tunai</span>
             </button>
           </div>
         </div>
