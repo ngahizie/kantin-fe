@@ -12,7 +12,7 @@ import { jsPDF } from 'jspdf'
 import autoTable, { type UserOptions } from 'jspdf-autotable'
 import { getSchoolProfile, stripKantinSkoolia, SCHOOL_LOGO_BASE64 } from './export-helpers'
 
-export { stripKantinSkoolia } from './export-helpers'
+export { stripKantinSkoolia, sanitizeFormulaCell } from './export-helpers'
 
 export interface PdfColumn<T = any> {
   header: string

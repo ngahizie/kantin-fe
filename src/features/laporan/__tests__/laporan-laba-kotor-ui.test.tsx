@@ -7,18 +7,22 @@ import { useAuthStore } from '@/stores/auth-store'
 import { Route } from '@/routes/_authenticated/laporan/keuntungan/index'
 import { LaporanLabaKotorPage } from '../laporan-laba-kotor-page'
 import { laporanApi } from '../api/laporan-api'
-import { sanitizeFormulaCell } from '@/lib/excelExport'
+import { sanitizeFormulaCell } from '@/lib/export-helpers'
 
 const { mockExportPdf } = vi.hoisted(() => ({
   mockExportPdf: vi.fn(),
 }))
 
-vi.mock('@/lib/pdfExport', () => ({
-  exportTableToPdf: (options: unknown) => {
-    mockExportPdf(options)
-    return { doc: {}, filename: 'test.pdf', buffer: new ArrayBuffer(0) }
-  },
-}))
+vi.mock('@/lib/pdfExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/pdfExport')>()
+  return {
+    ...actual,
+    exportTableToPdf: (options: unknown) => {
+      mockExportPdf(options)
+      return { doc: {}, filename: 'test.pdf', buffer: new ArrayBuffer(0) }
+    },
+  }
+})
 
 vi.mock('@/components/layout/header', () => ({
   Header: ({ children }: { children: ReactNode }) => <header>{children}</header>,
