@@ -223,4 +223,40 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
       .element(screen.getByTestId('btn-inventaris-batch-scan'))
       .not.toBeInTheDocument()
   })
+
+  it('membatasi tinggi dropdown pilih menu manual maksimal 5 item dan bisa di-scroll (Issue #232)', async () => {
+    const manyMenus: MenuItem[] = Array.from({ length: 8 }, (_, idx) => ({
+      id: idx + 1,
+      kategoriId: 1,
+      nama: `Menu Batch ${idx + 1}`,
+      kodeBarcode: `89900000000${idx + 1}`,
+      hargaJual: 5000,
+      satuan: 'PCS',
+      stokMinimum: 2,
+      stokBerjalan: 10 + idx,
+      aktif: true,
+    }))
+
+    await render(
+      <MutasiStokBatchModal
+        open
+        onOpenChange={() => {}}
+        menus={manyMenus}
+        onSuccess={() => {}}
+      />
+    )
+
+    const trigger = page.getByLabelText('Pilih Menu Manual')
+    await userEvent.click(trigger)
+
+    const listbox = page.getByRole('listbox')
+    await expect.element(listbox).toBeInTheDocument()
+
+    const listboxEl = listbox.element() as HTMLElement
+    expect(listboxEl.className).toContain('max-h-[180px]')
+    expect(listboxEl.className).toContain('overflow-y-auto')
+    await expect
+      .element(page.getByRole('option', { name: /Menu Batch 8/i }))
+      .toBeInTheDocument()
+  })
 })

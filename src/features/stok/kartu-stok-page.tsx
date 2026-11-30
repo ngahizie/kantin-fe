@@ -367,7 +367,7 @@ export function KartuStokPage() {
               <SelectTrigger className='w-[220px]' aria-label='Filter menu kartu stok'>
                 <SelectValue placeholder='Pilih Menu (Semua)' />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className='max-h-[180px]'>
                 <SelectItem value='ALL'>Semua Menu (Riwayat Umum)</SelectItem>
                 {menuList.map((m) => (
                   <SelectItem key={m.id} value={String(m.id)}>

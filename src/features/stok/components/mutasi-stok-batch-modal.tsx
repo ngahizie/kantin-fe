@@ -402,7 +402,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
                   <SelectTrigger className='h-8 flex-1 bg-background text-xs' aria-label='Pilih Menu Manual'>
                     <SelectValue placeholder='Atau pilih menu manual tanpa barcode...' />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className='max-h-[180px]'>
                     {activeMenus.map((m) => (
                       <SelectItem key={m.id} value={String(m.id)}>
                         {m.nama} (Stok: {m.stokBerjalan})
