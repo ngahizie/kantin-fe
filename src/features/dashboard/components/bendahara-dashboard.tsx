@@ -5,6 +5,8 @@ import {
   Scale,
   Wallet,
   ReceiptText,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react'
 import {
   ResponsiveContainer,
@@ -407,12 +409,33 @@ export const BendaharaDashboard: React.FC = () => {
 
             <div className='text-xs text-muted-foreground leading-relaxed'>
               {isKasSeimbang ? (
-                <p>
-                  ✅ Uang sekolah dan titipan saldo siswa dalam kondisi <strong className='text-emerald-600 dark:text-emerald-400'>cocok</strong> tanpa selisih catatan.
+                <p className='flex items-start gap-2'>
+                  <CheckCircle2
+                    aria-hidden='true'
+                    className='mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400'
+                  />
+                  <span>
+                    Uang sekolah dan titipan saldo siswa dalam kondisi{' '}
+                    <strong className='text-emerald-600 dark:text-emerald-400'>
+                      cocok
+                    </strong>{' '}
+                    tanpa selisih catatan.
+                  </span>
                 </p>
               ) : (
-                <p>
-                  ⚠️ Terdeteksi selisih sebesar <strong className='text-rose-600 dark:text-rose-400'>{formatRupiah(selisihKas)}</strong>. Buka halaman Cek Selisih Uang untuk memeriksa dan menyesuaikan saldo.
+                <p className='flex items-start gap-2'>
+                  <AlertTriangle
+                    aria-hidden='true'
+                    className='mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400'
+                  />
+                  <span>
+                    Terdeteksi selisih sebesar{' '}
+                    <strong className='text-rose-600 dark:text-rose-400'>
+                      {formatRupiah(selisihKas)}
+                    </strong>
+                    . Buka halaman Cek Selisih Uang untuk memeriksa dan
+                    menyesuaikan saldo.
+                  </span>
                 </p>
               )}
             </div>
