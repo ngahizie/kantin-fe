@@ -9,6 +9,7 @@ import {
   History,
   Lock,
   Clock,
+  Camera,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCartStore, type AddCartItemOptions } from '@/stores/use-cart-store'
@@ -27,6 +28,7 @@ import { useBeepAudio } from '@/hooks/use-beep-audio'
 import { useRfidScanner } from '@/hooks/use-rfid-scanner'
 import { useOnlineStatus } from '@/hooks/use-online-status'
 import { OfflineBanner } from '@/components/shared/offline-banner'
+import { BarcodeCameraDialog } from '@/components/shared/barcode-camera-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,7 +49,11 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
-import { matchesMenuSearchQuery, sortCategoriesNewestFirst } from '@/features/katalog/menu-utils'
+import {
+  findMenuByBarcodeExact,
+  matchesMenuSearchQuery,
+  sortCategoriesNewestFirst,
+} from '@/features/katalog/menu-utils'
 import type { MenuItem, KategoriItem } from '@/features/katalog/types'
 import {
   kasirApi,
@@ -162,6 +168,7 @@ export const KasirPosPage: React.FC = () => {
 
   // Modals & Transaksi state
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayarKasir>('SALDO')
+  const [cameraScannerOpen, setCameraScannerOpen] = useState(false)
   const [manualRfidOpen, setManualRfidOpen] = useState(false)
   const [cekSaldoOpen, setCekSaldoOpen] = useState(false)
   const [studentModalOpen, setStudentModalOpen] = useState(false)
@@ -517,20 +524,58 @@ export const KasirPosPage: React.FC = () => {
   )
 
   // Handler tambah menu ke keranjang (mendukung penambahan melewati catatan stok saat barang ada di gudang)
-  const handleAddToCart = (menu: MenuItem, options?: AddCartItemOptions) => {
-    const availableStock = menu.stokBerjalan ?? 0
-    const currentQty = getItemQty(menu.id)
-    const shouldAllowExceed =
-      Boolean(options?.jualMelebihiCatatan) || currentQty >= availableStock
-    const res = addItem(
-      menu,
-      1,
-      shouldAllowExceed ? { jualMelebihiCatatan: true } : options
-    )
-    if (!res.success) {
-      toast.warning(res.reason || 'Tidak dapat menambahkan menu')
-    }
-  }
+  const handleAddToCart = useCallback(
+    (menu: MenuItem, options?: AddCartItemOptions) => {
+      const availableStock = menu.stokBerjalan ?? 0
+      const currentQty = getItemQty(menu.id)
+      const shouldAllowExceed =
+        Boolean(options?.jualMelebihiCatatan) || currentQty >= availableStock
+      const res = addItem(
+        menu,
+        1,
+        shouldAllowExceed ? { jualMelebihiCatatan: true } : options
+      )
+      if (!res.success) {
+        toast.warning(res.reason || 'Tidak dapat menambahkan menu')
+      }
+      return res.success
+    },
+    [addItem, getItemQty]
+  )
+
+  // Handler scan barcode produk (input + Enter maupun pemindai kamera)
+  const handleBarcodeScan = useCallback(
+    (rawCode: string) => {
+      const lookup = findMenuByBarcodeExact(menus, rawCode)
+      if (lookup.status === 'empty') return
+
+      if (isSessionClosed) {
+        playError()
+        toast.warning('Sesi kasir sudah ditutup. Tidak dapat menambahkan barang.')
+        setSearchQuery('')
+        return
+      }
+
+      if (lookup.status === 'found') {
+        const added = handleAddToCart(lookup.menu)
+        if (added) {
+          playSuccess()
+          toast.success(`Ditambahkan: ${lookup.menu.nama}`)
+        }
+        setSearchQuery('')
+        return
+      }
+
+      playError()
+      if (lookup.status === 'inactive') {
+        toast.error(`Menu "${lookup.menu.nama}" sedang nonaktif dan tidak dapat dijual.`)
+      } else {
+        toast.error(`Barcode "${lookup.code}" tidak ditemukan di katalog.`)
+      }
+      setSearchQuery('')
+    },
+    [menus, isSessionClosed, handleAddToCart, playSuccess, playError]
+  )
 
   // Handler reset semua filter
   const handleResetFilters = () => {
@@ -1138,6 +1183,7 @@ export const KasirPosPage: React.FC = () => {
       !stokMinusConfirmOpen &&
       !historyModalOpen &&
       !closeSessionModalOpen &&
+      !cameraScannerOpen &&
       !manualRfidOpen &&
       !cekSaldoOpen,
   })
@@ -1197,13 +1243,20 @@ export const KasirPosPage: React.FC = () => {
           {/* Top Control Bar: Search & Status */}
           <div className='flex flex-col gap-2.5 border-b border-border bg-card p-3 sm:p-4'>
             <div className='flex items-center gap-2'>
-              {/* Input Pencarian dengan Shortcut '/' */}
+              {/* Input Pencarian / Scan Barcode dengan Shortcut '/' */}
               <div className='relative flex-1'>
                 <Search className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
                 <Input
                   ref={searchInputRef}
+                  data-barcode-scanner-input='true'
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchQuery.trim()) {
+                      e.preventDefault()
+                      handleBarcodeScan(searchQuery)
+                    }
+                  }}
                   placeholder='Cari nama menu atau scan barcode...'
                   className='h-9 pr-10 pl-9 text-sm'
                 />
@@ -1219,6 +1272,21 @@ export const KasirPosPage: React.FC = () => {
                   </Button>
                 )}
               </div>
+
+              {/* Tombol Scan Barcode via Kamera */}
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setCameraScannerOpen(true)}
+                disabled={isSessionClosed}
+                data-testid='btn-kasir-scan-camera'
+                className='h-9 gap-1.5 px-3 text-xs font-semibold'
+                title='Scan barcode produk lewat kamera'
+                aria-label='Scan barcode via kamera'
+              >
+                <Camera className='h-4 w-4 text-primary' />
+                <span className='hidden lg:inline'>Scan Kamera</span>
+              </Button>
 
               {/* Tombol Pending Konfirmasi Manual (Issue #220) */}
               {pendingTaps.length > 0 && (
@@ -1621,6 +1689,16 @@ export const KasirPosPage: React.FC = () => {
           loadKatalogData()
           loadSesiData()
         }}
+      />
+
+      {/* Dialog Scan Barcode via Kamera (Issue #231) */}
+      <BarcodeCameraDialog
+        open={cameraScannerOpen}
+        onOpenChange={setCameraScannerOpen}
+        onDetected={handleBarcodeScan}
+        continuous
+        title='Scan Barcode Produk (POS Kasir)'
+        description='Arahkan kamera ke barcode menu untuk menambahkannya langsung ke keranjang belanja.'
       />
 
       {/* Modal Tutup Kasir Harian */}

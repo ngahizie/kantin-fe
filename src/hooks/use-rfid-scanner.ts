@@ -20,6 +20,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
   )
 }
 
+function isBarcodeScannerInput(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.dataset.barcodeScannerInput === 'true'
+  )
+}
+
 /**
  * Hook deteksi Keyboard Wedge USB RFID Reader
  * Mendeteksi input karakter cepat berturut-turut khas perangkat keras (burst input)
@@ -87,6 +94,13 @@ export function useRfidScanner({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Abaikan input khusus barcode scanner agar pemindaian barcode barang
+      // di kolom POS/Stok tidak tertukar dengan tap kartu RFID siswa.
+      if (isBarcodeScannerInput(e.target) || isBarcodeScannerInput(document.activeElement)) {
+        clearBuffer()
+        return
+      }
+
       // Abaikan tombol modifier, key repeat (tahan tombol), dan komposisi IME
       if (e.ctrlKey || e.altKey || e.metaKey) return
       if (e.repeat || e.isComposing || e.key === 'Process') {

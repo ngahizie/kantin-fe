@@ -113,6 +113,36 @@ export function subscribeKategoriChanges(
   }
 }
 
+export type BarcodeLookupResult =
+  | { status: 'empty' }
+  | { status: 'found'; menu: MenuItem }
+  | { status: 'inactive'; menu: MenuItem }
+  | { status: 'not_found'; code: string }
+
+/**
+ * Mencari menu berdasarkan kodeBarcode secara eksak (trim, case-insensitive).
+ * Digunakan bersama di POS Kasir, Mutasi Stok Batch, Menu, dan Inventaris.
+ */
+export function findMenuByBarcodeExact(
+  menus: MenuItem[],
+  rawCode: string
+): BarcodeLookupResult {
+  const code = (rawCode || '').trim()
+  if (!code) return { status: 'empty' }
+
+  const normalized = code.toLowerCase()
+  const matched = menus.find(
+    (item) => (item?.kodeBarcode ?? '').trim().toLowerCase() === normalized
+  )
+  if (!matched) {
+    return { status: 'not_found', code }
+  }
+  if (!matched.aktif) {
+    return { status: 'inactive', menu: matched }
+  }
+  return { status: 'found', menu: matched }
+}
+
 export function matchesMenuSearchQuery(
   item: Pick<MenuItem, 'nama' | 'kodeBarcode'>,
   rawQuery: string

@@ -7,6 +7,7 @@ import {
   Upload,
   Image as ImageIcon,
   Barcode,
+  Camera,
   X,
   Boxes,
 } from 'lucide-react'
@@ -41,6 +42,8 @@ import {
 } from '@/components/ui/form'
 import { toast } from 'sonner'
 import { formatNumber } from '@/lib/formatters'
+import { BarcodeCameraDialog } from '@/components/shared/barcode-camera-dialog'
+import { generateReferensiId } from '@/features/stok/stok-utils'
 import { katalogApi } from './api/katalog-api'
 import { stokApi } from '@/features/stok/api/stok-api'
 import {
@@ -66,11 +69,6 @@ const SATUAN_OPTIONS: { value: SatuanType; label: string }[] = [
   { value: 'BOTOL', label: 'Botol / Gelas Kemasan' },
 ]
 
-function generateReferensiId(prefix: string): string {
-  const ts = Date.now()
-  return `${prefix}-${ts}`.slice(0, 60)
-}
-
 export function MenuFormModal({
   open,
   onOpenChange,
@@ -82,6 +80,7 @@ export function MenuFormModal({
   const isEditing = Boolean(selectedMenu)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [barcodeCameraOpen, setBarcodeCameraOpen] = useState(false)
 
   // Filter kategori aktif, atau sertakan kategori yang sedang dipakai jika sedang mengedit menu
   const activeKategori = useMemo(
@@ -382,6 +381,7 @@ export function MenuFormModal({
   }
 
   return (
+    <>
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className='sm:max-w-xl max-h-[90vh] overflow-y-auto'>
         <DialogHeader>
@@ -506,20 +506,35 @@ export function MenuFormModal({
                 <FormItem>
                   <FormLabel className='text-xs font-semibold'>Kode Barcode (Opsional)</FormLabel>
                   <FormControl>
-                    <div className='relative'>
-                      <Barcode className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-                      <Input
-                        placeholder='Scan atau ketik kode barcode produk (mis. 8996001300112)'
-                        {...field}
-                        value={field.value ?? ''}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                          }
-                        }}
+                    <div className='flex items-center gap-2'>
+                      <div className='relative flex-1'>
+                        <Barcode className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
+                        <Input
+                          placeholder='Scan atau ketik kode barcode produk (mis. 8996001300112)'
+                          {...field}
+                          value={field.value ?? ''}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                            }
+                          }}
+                          disabled={isSubmitting}
+                          className='pl-9'
+                        />
+                      </div>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='icon'
                         disabled={isSubmitting}
-                        className='pl-9'
-                      />
+                        onClick={() => setBarcodeCameraOpen(true)}
+                        title='Scan barcode dengan kamera'
+                        aria-label='Scan kode barcode dengan kamera'
+                        data-testid='btn-menu-form-scan-barcode'
+                        className='shrink-0'
+                      >
+                        <Camera className='size-4 text-primary' />
+                      </Button>
                     </div>
                   </FormControl>
                   <FormDescription className='text-xs'>
@@ -913,5 +928,21 @@ export function MenuFormModal({
         </Form>
       </DialogContent>
     </Dialog>
+
+    <BarcodeCameraDialog
+      open={barcodeCameraOpen}
+      onOpenChange={setBarcodeCameraOpen}
+      continuous={false}
+      title='Scan Kode Barcode Menu'
+      description='Arahkan kamera ke barcode kemasan untuk mengisi kolom kode barcode otomatis.'
+      onDetected={(code) => {
+        form.setValue('kodeBarcode', code, {
+          shouldDirty: true,
+          shouldValidate: true,
+        })
+        toast.success(`Kode barcode terisi: ${code}`)
+      }}
+    />
+  </>
   )
 }

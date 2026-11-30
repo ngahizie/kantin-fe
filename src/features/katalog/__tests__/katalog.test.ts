@@ -10,6 +10,7 @@ import {
   type MenuItem,
 } from '../types'
 import {
+  findMenuByBarcodeExact,
   getKategoriDeleteBlockedReason,
   matchesMenuSearchQuery,
   mergeKategoriMenuCounts,
@@ -524,6 +525,46 @@ describe('Katalog Menu Kode Barcode — Validasi, Pencarian, & API', () => {
     expect(matchesMenuSearchQuery(item, '1300112')).toBe(true)
     expect(matchesMenuSearchQuery({ nama: 'Gorengan', kodeBarcode: null }, '8996')).toBe(false)
     expect(matchesMenuSearchQuery({ nama: 'Gorengan', kodeBarcode: null }, 'goreng')).toBe(true)
+  })
+
+  it('mencocokkan kodeBarcode secara eksak untuk lookup scan barcode (Issue #231)', () => {
+    const sampleMenus: MenuItem[] = [
+      {
+        id: 1,
+        kategoriId: 1,
+        nama: 'Teh Botol',
+        kodeBarcode: '8996001300112',
+        hargaJual: 5000,
+        satuan: 'BOTOL',
+        stokMinimum: 5,
+        stokBerjalan: 10,
+        aktif: true,
+      },
+      {
+        id: 2,
+        kategoriId: 1,
+        nama: 'Snack Arsip',
+        kodeBarcode: '899000999',
+        hargaJual: 3000,
+        satuan: 'PCS',
+        stokMinimum: 2,
+        stokBerjalan: 0,
+        aktif: false,
+      },
+    ]
+
+    expect(findMenuByBarcodeExact(sampleMenus, '   ').status).toBe('empty')
+    // Pencocokan parsial tidak boleh dianggap eksak
+    expect(findMenuByBarcodeExact(sampleMenus, '899600').status).toBe('not_found')
+
+    const found = findMenuByBarcodeExact(sampleMenus, ' 8996001300112 ')
+    expect(found.status).toBe('found')
+    if (found.status === 'found') {
+      expect(found.menu.id).toBe(1)
+    }
+
+    const inactive = findMenuByBarcodeExact(sampleMenus, '899000999')
+    expect(inactive.status).toBe('inactive')
   })
 
   it('menyimpan, menolak duplikat, dan mengosongkan kodeBarcode lewat katalogApi', async () => {

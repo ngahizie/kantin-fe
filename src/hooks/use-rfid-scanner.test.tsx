@@ -167,4 +167,29 @@ describe('useRfidScanner', () => {
     expect(onScan).toHaveBeenCalledTimes(1)
     expect(onScan).toHaveBeenCalledWith('04A1B2C3D4')
   })
+
+  it('mengabaikan burst input+Enter ketika fokus berada di input khusus barcode scanner', async () => {
+    const onScan = vi.fn()
+    const screen = await render(
+      <div>
+        <ScannerHarness onScan={onScan} />
+        <input
+          aria-label='Input Barcode Khusus'
+          data-barcode-scanner-input='true'
+        />
+      </div>
+    )
+
+    const barcodeInput = screen.getByLabelText('Input Barcode Khusus').element() as HTMLInputElement
+    barcodeInput.focus()
+
+    dispatchKeySequence(
+      barcodeInput,
+      ['8', '9', '9', '6', '0', '0', '1', '3', '0', '0', '1', '1', '2', 'Enter'],
+      10
+    )
+    vi.advanceTimersByTime(200)
+
+    expect(onScan).not.toHaveBeenCalled()
+  })
 })

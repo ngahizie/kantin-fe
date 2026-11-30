@@ -14,6 +14,7 @@ import {
   Eye,
   Image as ImageIcon,
   Barcode,
+  ScanBarcode,
 } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
@@ -47,9 +48,12 @@ import {
   getLatestKatalogChangeId,
   subscribeKatalogChanges,
 } from '@/lib/katalog-sync'
+import { beepAudioEngine } from '@/hooks/use-beep-audio'
+import { MutasiStokBatchModal } from '@/features/stok/components/mutasi-stok-batch-modal'
 import { katalogApi } from './api/katalog-api'
 import { MenuFormModal } from './menu-form-modal'
 import {
+  findMenuByBarcodeExact,
   matchesMenuSearchQuery,
   shouldPauseMenuAutoRefresh,
   sortMenusNewestFirst,
@@ -121,6 +125,7 @@ export function MenuPage() {
 
   // Modal form state
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false)
   const [selectedMenu, setSelectedMenu] = useState<MenuItem | null>(null)
   const [initialAksiStok, setInitialAksiStok] = useState<'NONE' | 'MASUK' | 'OPNAME' | 'RUSAK'>('NONE')
 
@@ -142,7 +147,7 @@ export function MenuPage() {
   )
 
   const isAutoRefreshPaused = shouldPauseMenuAutoRefresh({
-    isModalOpen,
+    isModalOpen: isModalOpen || isBatchModalOpen,
     hasDeleteTarget: Boolean(deleteTarget),
     isDeleting,
     togglingId,
@@ -449,6 +454,31 @@ export function MenuPage() {
     void syncKatalog(true)
   }
 
+  const handleToolbarSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || !searchQuery.trim()) return
+    e.preventDefault()
+    const lookup = findMenuByBarcodeExact(menuList, searchQuery)
+    if (lookup.status === 'found') {
+      setSelectedMenu(lookup.menu)
+      setInitialAksiStok('MASUK')
+      setIsModalOpen(true)
+      beepAudioEngine.playSuccess()
+      setSearchQuery('')
+      return
+    }
+    if (lookup.status === 'inactive') {
+      beepAudioEngine.playError()
+      toast.error(`Menu "${lookup.menu.nama}" berstatus nonaktif.`)
+      setSearchQuery('')
+      return
+    }
+    if (lookup.status === 'not_found') {
+      beepAudioEngine.playError()
+      toast.error(`Barcode "${lookup.code}" tidak ditemukan di katalog menu.`)
+      setSearchQuery('')
+    }
+  }
+
   const handleToggleAktif = async (item: MenuItem) => {
     const nextAktif = !item.aktif
     mutationEpochRef.current += 1
@@ -521,10 +551,22 @@ export function MenuPage() {
               Kelola daftar menu, harga jual, kode barcode, dan status ketersediaan di kasir POS.
             </p>
           </div>
-          <Button size='sm' onClick={handleAdd} className='gap-1.5 self-start sm:self-auto font-semibold'>
-            <Plus className='size-4' />
-            Tambah Menu
-          </Button>
+          <div className='flex flex-wrap items-center gap-2 self-start sm:self-auto'>
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => setIsBatchModalOpen(true)}
+              data-testid='btn-menu-batch-scan'
+              className='gap-1.5 font-semibold'
+            >
+              <ScanBarcode className='size-4 text-primary' />
+              Mutasi Stok (Scan Barcode)
+            </Button>
+            <Button size='sm' onClick={handleAdd} className='gap-1.5 font-semibold'>
+              <Plus className='size-4' />
+              Tambah Menu
+            </Button>
+          </div>
         </div>
 
         {/* Ringkasan Widgets */}
@@ -636,12 +678,13 @@ export function MenuPage() {
         <Card className='gap-0 py-0 overflow-hidden'>
           <div className='p-4 border-b border-border'>
             <TableToolbar
-              searchPlaceholder='Cari nama menu atau barcode...'
+              searchPlaceholder='Cari nama menu atau scan barcode...'
               searchValue={searchQuery}
               onSearchChange={(val: string) => {
                 setSearchQuery(val)
                 setCurrentPage(1)
               }}
+              onSearchKeyDown={handleToolbarSearchKeyDown}
               filters={[
                 {
                   title: 'Kategori',
@@ -956,6 +999,14 @@ export function MenuPage() {
         kategoriList={kategoriList}
         onSuccess={handleFormSuccess}
         initialAksiStok={initialAksiStok}
+      />
+
+      {/* Modal Mutasi Stok Batch (Scan Barcode, Issue #231) */}
+      <MutasiStokBatchModal
+        open={isBatchModalOpen}
+        onOpenChange={setIsBatchModalOpen}
+        menus={menuList}
+        onSuccess={handleFormSuccess}
       />
 
       {/* Alert Dialog Konfirmasi Hapus Menu */}
