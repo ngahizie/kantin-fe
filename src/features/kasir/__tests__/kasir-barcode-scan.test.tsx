@@ -13,17 +13,36 @@ import { KasirPosPage } from '../kasir-pos-page'
 const cameraMocks = vi.hoisted(() => ({
   stop: vi.fn(),
   triggerResult: null as null | ((code: string) => void),
+  lastHints: null as Map<number, unknown> | null,
+  lastOptions: null as Record<string, unknown> | null,
+  lastConstraints: null as MediaStreamConstraints | null,
 }))
 
 vi.mock('@zxing/browser', () => ({
+  BarcodeFormat: {
+    EAN_13: 7,
+    EAN_8: 6,
+    CODE_128: 4,
+    CODE_39: 2,
+    UPC_A: 14,
+    UPC_E: 15,
+    ITF: 8,
+    CODABAR: 1,
+    QR_CODE: 11,
+  },
   BrowserCodeReader: {
     listVideoInputDevices: vi.fn().mockResolvedValue([
       { deviceId: 'cam-1', kind: 'videoinput', label: 'Kamera Belakang', groupId: 'g1' },
     ]),
   },
   BrowserMultiFormatReader: class MockReader {
-    async decodeFromVideoDevice(
-      _deviceId: string | undefined,
+    constructor(hints?: Map<number, unknown>, options?: Record<string, unknown>) {
+      cameraMocks.lastHints = hints ?? null
+      cameraMocks.lastOptions = options ?? null
+    }
+
+    async decodeFromConstraints(
+      constraints: MediaStreamConstraints,
       _video: HTMLVideoElement,
       callback: (
         result: { getText: () => string } | undefined,
@@ -31,6 +50,7 @@ vi.mock('@zxing/browser', () => ({
         controls: { stop: () => void }
       ) => void
     ) {
+      cameraMocks.lastConstraints = constraints
       const controls = { stop: cameraMocks.stop }
       cameraMocks.triggerResult = (code: string) => {
         callback({ getText: () => code }, undefined, controls)
@@ -118,6 +138,9 @@ describe('POS Kasir Scan Barcode & Kamera (Issue #231)', () => {
     usePengaturanStore.getState().setActiveTitikKasirId(1)
     cameraMocks.stop.mockClear()
     cameraMocks.triggerResult = null
+    cameraMocks.lastHints = null
+    cameraMocks.lastOptions = null
+    cameraMocks.lastConstraints = null
   })
 
   afterEach(() => {
@@ -185,6 +208,24 @@ describe('POS Kasir Scan Barcode & Kamera (Issue #231)', () => {
       expect(cameraMocks.triggerResult).not.toBeNull()
     })
 
+    // Pastikan ZXing dikonfigurasi dengan TRY_HARDER, format retail, dan resolusi HD
+    expect(cameraMocks.lastHints?.get(3)).toBe(true)
+    expect(cameraMocks.lastHints?.get(2)).toEqual(
+      expect.arrayContaining([7, 6, 4, 2, 14, 15, 8, 1, 11])
+    )
+    expect(cameraMocks.lastOptions).toMatchObject({
+      delayBetweenScanAttempts: 120,
+      delayBetweenScanSuccess: 250,
+    })
+    expect(cameraMocks.lastConstraints).toMatchObject({
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+    })
+
     // Simulasikan dua deteksi cepat berturut-turut pada kode yang sama -> hanya 1 yang diproses karena cooldown 1.2 dtk
     cameraMocks.triggerResult?.('8996001300112')
     cameraMocks.triggerResult?.('8996001300112')
@@ -196,5 +237,66 @@ describe('POS Kasir Scan Barcode & Kamera (Issue #231)', () => {
 
     await userEvent.click(page.getByRole('button', { name: /Selesai \/ Tutup/i }))
     expect(cameraMocks.stop).toHaveBeenCalled()
+  })
+
+  it('mendeteksi barcode melalui native BarcodeDetector paralel bila tersedia di browser', async () => {
+    setupPosMocks()
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+
+    const originalBarcodeDetector = (
+      window as unknown as { BarcodeDetector?: unknown }
+    ).BarcodeDetector
+
+    const detectMock = vi.fn().mockResolvedValue([{ rawValue: '8996001300112' }])
+    class MockNativeBarcodeDetector {
+      static async getSupportedFormats() {
+        return ['ean_13', 'code_128', 'qr_code']
+      }
+      detect = detectMock
+    }
+
+    Object.defineProperty(window, 'BarcodeDetector', {
+      configurable: true,
+      writable: true,
+      value: MockNativeBarcodeDetector,
+    })
+
+    try {
+      const screen = await render(<KasirPosPage />)
+      await expect.element(screen.getByText('Teh Botol Sosro').first()).toBeInTheDocument()
+
+      await userEvent.click(screen.getByTestId('btn-kasir-scan-camera'))
+      const videoEl = await vi.waitFor(() => {
+        const el = document.querySelector(
+          '[data-testid="barcode-camera-video"]'
+        ) as HTMLVideoElement | null
+        expect(el).not.toBeNull()
+        return el!
+      })
+
+      Object.defineProperty(videoEl, 'readyState', { configurable: true, value: 4 })
+      Object.defineProperty(videoEl, 'videoWidth', { configurable: true, value: 1280 })
+      Object.defineProperty(videoEl, 'videoHeight', { configurable: true, value: 720 })
+
+      await vi.waitFor(
+        () => {
+          expect(detectMock).toHaveBeenCalled()
+          expect(useCartStore.getState().items).toHaveLength(1)
+        },
+        { timeout: 3000 }
+      )
+      expect(useCartStore.getState().items[0].qty).toBe(1)
+      await expect
+        .element(page.getByText('Terbaca: 8996001300112'))
+        .toBeInTheDocument()
+
+      await userEvent.click(page.getByRole('button', { name: /Selesai \/ Tutup/i }))
+    } finally {
+      Object.defineProperty(window, 'BarcodeDetector', {
+        configurable: true,
+        writable: true,
+        value: originalBarcodeDetector,
+      })
+    }
   })
 })
