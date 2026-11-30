@@ -34,7 +34,6 @@ import {
 import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { sanitizeCsvCell, downloadCsvBlob } from '@/lib/csv-sanitizer'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
 import type { MenuItem } from '@/features/katalog/types'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
@@ -152,72 +151,6 @@ export function KartuStokPage() {
       totalTransaksi: riwayat.length,
     }
   }, [riwayat])
-
-  const handleExportCsv = () => {
-    if (riwayat.length === 0) {
-      toast.warning('Tidak ada data mutasi untuk diekspor')
-      return
-    }
-    if (isExportingRef.current) return
-    isExportingRef.current = true
-    setIsExporting(true)
-
-    try {
-      const headers = [
-        'No.',
-        'Waktu',
-        'Nomor Referensi',
-        'Menu',
-        'Jenis Mutasi',
-        'Arah',
-        'Qty',
-        'Sisa Stok',
-        'Modal Satuan (Rp)',
-        'Harga Beli Satuan (Rp)',
-        'Total Nilai (Rp)',
-        'Aktor',
-        'Alasan/Catatan',
-      ]
-
-      const exportMeta = getStokExportMetadata(selectedMenuId, riwayat[0]?.menuNama)
-      const dateStr = new Date().toISOString().slice(0, 10)
-      const filename = selectedMenuId
-        ? `mutasi-stok-menu-${selectedMenuId}-${dateStr}.csv`
-        : `mutasi-stok-${dateStr}.csv`
-
-      const rows = riwayat.map((r, idx) => [
-        idx + 1,
-        sanitizeCsvCell(r.waktu),
-        sanitizeCsvCell(r.referensiId),
-        sanitizeCsvCell(r.menuNama || 'Menu #' + r.menuId),
-        formatJenisMutasi(r.jenis),
-        r.arah,
-        r.qty,
-        r.stokSetelah,
-        r.hppSnapshot ?? '',
-        r.hargaBeliSatuan ?? '',
-        r.totalNilai ?? '',
-        sanitizeCsvCell(r.aktorNama || r.aktorId || 'Sistem'),
-        sanitizeCsvCell(r.alasan || ''),
-      ])
-
-      const csvContent = [headers.join(','), ...rows.map((e) => e.join(','))].join('\r\n')
-      downloadCsvBlob(filename, csvContent)
-      void logStokAuditEvent({
-        action: 'STOK_EXPORT_CSV',
-        menuId: selectedMenuId,
-        detail: {
-          totalBaris: rows.length,
-          cakupan: exportMeta.cakupan,
-          menuId: selectedMenuId ?? null,
-        },
-      })
-      toast.success('Data mutasi stok berhasil diunduh dalam format CSV')
-    } finally {
-      isExportingRef.current = false
-      setIsExporting(false)
-    }
-  }
 
   const handleExportExcel = async () => {
     if (!selectedMenuId) return
@@ -379,7 +312,6 @@ export function KartuStokPage() {
 
             <ExportButton
               onExportExcel={selectedMenuId ? handleExportExcel : undefined}
-              onExportCsv={!selectedMenuId ? handleExportCsv : undefined}
               onExportPdf={handleExportPdf}
               disabled={riwayat.length === 0 || isExporting}
               data-testid='btn-kartu-stok-export'

@@ -1,7 +1,6 @@
 import { ExportButton, type ExportButtonProps } from '@/components/export-button'
 
-interface LaporanExportButtonProps
-  extends Omit<ExportButtonProps, 'onExportCsv'> {
+interface LaporanExportButtonProps extends ExportButtonProps {
   onExportExcel: () => void | Promise<void>
   onExportPdf: () => void | Promise<void>
 }

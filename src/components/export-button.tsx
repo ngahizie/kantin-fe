@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils'
 
 export interface ExportButtonProps {
   onExportExcel?: () => void | Promise<void>
-  onExportCsv?: () => void | Promise<void>
   onExportPdf?: () => void | Promise<void>
   disabled?: boolean
   isLoading?: boolean
@@ -18,7 +17,7 @@ export interface ExportButtonProps {
 }
 
 interface ExportFormatOption {
-  key: 'excel' | 'csv' | 'pdf'
+  key: 'excel' | 'pdf'
   testId: string
   title: string
   extension: string
@@ -30,7 +29,6 @@ interface ExportFormatOption {
 
 export function ExportButton({
   onExportExcel,
-  onExportCsv,
   onExportPdf,
   disabled = false,
   isLoading = false,
@@ -104,19 +102,6 @@ export function ExportButton({
       iconBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
       badgeClassName: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
       onSelect: onExportExcel,
-    })
-  }
-
-  if (onExportCsv) {
-    options.push({
-      key: 'csv',
-      testId: 'btn-export-csv-option',
-      title: 'Berkas CSV',
-      extension: '.csv',
-      icon: FileSpreadsheet,
-      iconBgClass: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
-      badgeClassName: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
-      onSelect: onExportCsv,
     })
   }
 

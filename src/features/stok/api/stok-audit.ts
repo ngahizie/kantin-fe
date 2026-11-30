@@ -1,7 +1,7 @@
 import { createClientAuditLogger } from '@/lib/client-audit'
 
 type StokAuditAction =
-  | 'STOK_EXPORT_CSV'
+  | 'STOK_EXPORT_EXCEL'
   | 'STOK_EXPORT_PDF'
   | 'STOK_MUTASI_VIEW'
 
