@@ -433,6 +433,7 @@ export type JenisLaporanEkspor =
   | 'KARTU_STOK'
   | 'SETORAN_TU'
   | 'PER_SISWA'
+  | 'RIWAYAT_TRANSAKSI'
 
 export interface EksporLaporanParams extends LaporanFilterParams {
   jenis: JenisLaporanEkspor

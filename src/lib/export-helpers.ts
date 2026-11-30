@@ -44,3 +44,21 @@ export function stripKantinSkoolia(text?: string | null): string {
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
+
+/**
+ * Helper pencegahan Formula Injection (CWE-1236).
+ * Menambahkan prefix petik tunggal (') bila nilai string diawali karakter formula (=, +, -, @, \t, \r).
+ */
+export function sanitizeFormulaCell(text: string | null | undefined): string {
+  if (text === null || text === undefined) return '-'
+  const str = String(text)
+  if (!str.trim()) return '-'
+  if (/^[=+@\-\t\r]/.test(str)) {
+    return `'${str}`
+  }
+  const trimmed = str.trim()
+  if (/^[=+@\-\t\r]/.test(trimmed)) {
+    return `'${trimmed}`
+  }
+  return trimmed
+}

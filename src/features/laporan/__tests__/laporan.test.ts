@@ -4,14 +4,10 @@ import apiClient from '@/lib/api-client'
 import { laporanApi } from '../api/laporan-api'
 import { stokApi } from '@/features/stok/api/stok-api'
 import {
-  exportTableToExcel,
-  exportMultiSheetExcel,
-} from '@/lib/excelExport'
-import {
   exportTableToPdf,
   exportMultiSectionPdf,
+  sanitizeFormulaCell,
 } from '@/lib/pdfExport'
-import { formatRupiah } from '@/lib/formatters'
 import {
   ALL_TIME_PARAMS,
   formatYmd,
@@ -73,50 +69,13 @@ describe('Modul Laporan Terpadu SKOOLIA Kantin', () => {
       }
     })
 
-    it('dapat mengekspor laporan rekonsiliasi ke format Excel (.xlsx)', () => {
-      const mockRekonsiliasi = {
-        topupBersih: 3500000,
-        saldoMengendap: 500000,
-        penjualanBersih: 3000000,
-        selisih: 0,
-        seimbang: true,
-      }
-
-      const rows = [
-        { pos: 'Top-up Online', nominal: 1250000, arah: 'KREDIT' },
-        { pos: 'Top-up Tunai', nominal: 2350000, arah: 'KREDIT' },
-        { pos: 'Refund Saldo', nominal: 100000, arah: 'DEBIT' },
-        { pos: 'Penjualan Bersih', nominal: 3000000, arah: 'DEBIT' },
-        { pos: 'Saldo Mengendap Siswa', nominal: 500000, arah: 'STATUS' },
-      ]
-
-      const result = exportTableToExcel({
-        filename: 'Laporan_Rekonsiliasi_Harian_Test',
-        sheetName: 'Rekonsiliasi',
-        title: 'LAPORAN REKONSILIASI HARIAN KANTIN',
-        metadata: {
-          'Status': mockRekonsiliasi.seimbang ? 'SEIMBANG' : 'SELISIH',
-          'Selisih': formatRupiah(mockRekonsiliasi.selisih),
-        },
-        columns: [
-          { header: 'Pos Akuntansi', key: 'pos' },
-          { header: 'Arah Mutasi', key: 'arah' },
-          {
-            header: 'Nominal',
-            key: 'nominal',
-            formatter: (v) => formatRupiah(Number(v)),
-          },
-        ],
-        data: rows,
-      })
-
-      expect(result.workbook).toBeDefined()
-      expect(result.filename).toBe('Laporan_Rekonsiliasi_Harian_Test.xlsx')
-      expect(result.workbook.SheetNames).toContain('Rekonsiliasi')
-
-      const ws = result.workbook.getWorksheet('Rekonsiliasi')
-      expect(ws).toBeDefined()
-      expect(ws?.getCell('B1').value).toBe('LAPORAN REKONSILIASI HARIAN KANTIN')
+    it('menetralisir karakter pemicu formula injection melalui sanitizeFormulaCell', () => {
+      expect(sanitizeFormulaCell('=SUM(A1:A10)')).toBe("'=SUM(A1:A10)")
+      expect(sanitizeFormulaCell('+123')).toBe("'+123")
+      expect(sanitizeFormulaCell('-123')).toBe("'-123")
+      expect(sanitizeFormulaCell('@cmd')).toBe("'@cmd")
+      expect(sanitizeFormulaCell('Teh Hangat')).toBe('Teh Hangat')
+      expect(sanitizeFormulaCell(null)).toBe('-')
     })
 
     it('dapat mengekspor laporan rekonsiliasi ke format PDF (.pdf)', () => {
@@ -257,37 +216,40 @@ describe('Modul Laporan Terpadu SKOOLIA Kantin', () => {
       }
     })
 
-    it('dapat mengekspor laporan penjualan multi-sheet ke format Excel (.xlsx)', () => {
-      const result = exportMultiSheetExcel({
-        filename: 'Laporan_Penjualan_Test',
-        sheets: [
-          {
-            sheetName: 'Per Item',
-            columns: [
-              { header: 'Nama Menu', key: 'nama' },
-              { header: 'Qty', key: 'qty' },
-              { header: 'Laba Kotor', key: 'laba' },
-            ],
-            data: [
-              { nama: 'Nasi Goreng', qty: 20, laba: 60000 },
-              { nama: 'Es Teh', qty: 35, laba: 70000 },
-            ],
-          },
-          {
-            sheetName: 'Per Kategori',
-            columns: [
-              { header: 'Kategori', key: 'kategori' },
-              { header: 'Omset', key: 'omset' },
-            ],
-            data: [
-              { kategori: 'Makanan Berat', omset: 500000 },
-              { kategori: 'Minuman', omset: 250000 },
-            ],
-          },
-        ],
+    it('mendukung ekspor Excel RIWAYAT_TRANSAKSI melalui endpoint BE resmi (/api/laporan/ekspor)', async () => {
+      const mockBlob = new Blob(['mock-xlsx'], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+        status: 200,
+        data: mockBlob,
+        headers: {
+          'content-disposition': 'attachment; filename="Laporan_RIWAYAT_TRANSAKSI.xlsx"',
+        },
+      })
+      const origCreateUrl = window.URL.createObjectURL
+      const origRevokeUrl = window.URL.revokeObjectURL
+      window.URL.createObjectURL = vi.fn().mockReturnValue('blob:riwayat')
+      window.URL.revokeObjectURL = vi.fn()
 
-      expect(result.workbook.SheetNames).toEqual(['Per Item', 'Per Kategori'])
+      try {
+        const filename = await laporanApi.eksporExcel({
+          jenis: 'RIWAYAT_TRANSAKSI',
+          tanggal: '2026-11-30',
+        })
+        expect(filename).toBe('Laporan_RIWAYAT_TRANSAKSI.xlsx')
+        expect(getSpy).toHaveBeenCalledWith(
+          '/api/laporan/ekspor',
+          expect.objectContaining({
+            params: { jenis: 'RIWAYAT_TRANSAKSI', tanggal: '2026-11-30' },
+            responseType: 'blob',
+          })
+        )
+      } finally {
+        getSpy.mockRestore()
+        window.URL.createObjectURL = origCreateUrl
+        window.URL.revokeObjectURL = origRevokeUrl
+      }
     })
 
     it('dapat mengekspor laporan penjualan multi-section ke format PDF (.pdf)', () => {

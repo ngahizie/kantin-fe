@@ -43,8 +43,8 @@ import { Main } from '@/components/layout/main'
 import { formatRupiah, formatDateTime, formatNumber } from '@/lib/formatters'
 import { escapeHtml } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
-import { exportTableToExcel } from '@/lib/excelExport'
 import { exportTableToPdf } from '@/lib/pdfExport'
+import { getErrorMessage } from '@/lib/validation-error'
 import {
   LaporanDateFilter,
   getDefaultDateFilter,
@@ -157,85 +157,25 @@ export function LaporanRiwayatKeseluruhanPage() {
     }
   }, [transaksiList])
 
-  // Ekspor Excel (.xlsx)
-  const handleExportExcel = () => {
+  // Ekspor Excel resmi via backend (.xlsx)
+  const handleExportExcel = async () => {
     if (filteredTransaksi.length === 0) {
       toast.error('Tidak ada data untuk diekspor')
       return
     }
 
     try {
-      const totalNominal = filteredTransaksi.reduce((acc, t) => acc + (Number(t.nominal) || 0), 0)
-      const totalSisaSaldo = filteredTransaksi.reduce((acc, t) => acc + (Number(t.saldoSetelah) || 0), 0)
-
-      exportTableToExcel({
-        filename: `Riwayat_Transaksi_Keseluruhan_${new Date().toISOString().split('T')[0]}`,
-        sheetName: 'Riwayat Transaksi',
-        title: 'LAPORAN RIWAYAT TRANSAKSI BELANJA KESELURUHAN SISWA',
-        metadata: {
-          'Tanggal Cetak': formatDateTime(new Date()),
-          'Periode': dateFilterLabel,
-          'Total Transaksi Belanja': formatRupiah(ringkasan.totalBelanja),
-          'Jumlah Transaksi Terfilter': `${filteredTransaksi.length} Data`,
-        },
-        columns: [
-          { header: 'No', width: 6 },
-          {
-            header: 'Waktu Transaksi',
-            key: 'waktu',
-            formatter: (v: unknown) => formatDateTime(String(v)),
-            width: 20,
-          },
-          { header: 'No. Transaksi', key: 'referensiId', width: 22 },
-          { header: 'NIS', key: 'siswaNis', width: 14 },
-          { header: 'Nama Siswa', key: 'siswaNama', width: 25 },
-          { header: 'Kelas', key: 'siswaKelas', width: 10 },
-          { header: 'Jenis', key: 'jenis', width: 14 },
-          {
-            header: 'Nominal (Rp)',
-            key: 'nominal',
-            formatter: (v: unknown) => Number(v) || 0,
-            width: 16,
-          },
-          {
-            header: 'Sisa Saldo (Rp)',
-            key: 'saldoSetelah',
-            formatter: (v: unknown) => Number(v) || 0,
-            width: 16,
-          },
-          { header: 'Titik Kasir', key: 'titikKasir', width: 20 },
-          { header: 'Petugas', key: 'petugas', width: 18 },
-          {
-            header: 'Rincian Menu',
-            key: 'items',
-            formatter: (_v: unknown, row: RiwayatTransaksiKeseluruhanItem) =>
-              row.items && row.items.length > 0
-                ? row.items.map((i) => `${i.nama} (${i.qty}x)`).join(', ')
-                : row.keterangan,
-            width: 32,
-          },
-        ],
-        data: filteredTransaksi,
-        summaryRow: {
-          no: '',
-          waktu: '',
-          referensiId: '',
-          siswaNis: '',
-          siswaNama: '',
-          siswaKelas: '',
-          jenis: '',
-          nominal: totalNominal,
-          saldoSetelah: totalSisaSaldo,
-          titikKasir: '',
-          petugas: '',
-          items: '',
-        },
+      await laporanApi.eksporExcel({
+        jenis: 'RIWAYAT_TRANSAKSI',
+        ...dateFilterParams,
       })
       toast.success('Ekspor Excel Berhasil', {
         description: 'Berkas riwayat transaksi keseluruhan (.xlsx) berhasil diunduh.',
       })
-    } catch (_err: unknown) {
-      toast.error('Gagal mengekspor berkas Excel')
+    } catch (err: unknown) {
+      toast.error('Gagal Ekspor', {
+        description: getErrorMessage(err, 'Gagal mengekspor berkas Excel'),
+      })
     }
   }
 
