@@ -12,7 +12,7 @@ export const Route = createFileRoute('/(auth)/sign-in')({
   beforeLoad: () => {
     const { isAuthenticated, user } = useAuthStore.getState().auth
     if (isAuthenticated()) {
-      const target = getRoleHomePath(user?.currentRole || 'admin')
+      const target = getRoleHomePath(user?.currentRole)
       throw redirect({
         to: target,
       })

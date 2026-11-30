@@ -34,7 +34,7 @@ export function ProfileDropdown() {
 
   // Role: tampilkan label peran akun (misal: Kepala Sekolah, Admin Sekolah, Petugas Kasir POS, dst)
   const userRole = getRoleLabel(
-    user?.currentRole || fallbackRole,
+    user?.currentRole || fallbackRole || undefined,
     user?.roles,
     displayUsername
   )

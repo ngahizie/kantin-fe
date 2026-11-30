@@ -46,7 +46,11 @@ import { escapeHtml, isSafeImageUrl } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { LaporanExportButton } from './components'
+import {
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import {
   type LaporanPerSiswa,
@@ -67,6 +71,7 @@ export function LaporanRiwayatSiswaPage() {
   const [riwayat, setRiwayat] = useState<RiwayatBelanjaSiswaItem[]>([])
   const [laporanPerSiswa, setLaporanPerSiswa] = useState<LaporanPerSiswa | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
 
   // Filters
   const [searchFilter, setSearchFilter] = useState('')
@@ -144,9 +149,13 @@ export function LaporanRiwayatSiswaPage() {
             window.history.replaceState({}, '', url.toString())
           }
         }
-      } catch (_err: unknown) {
+      } catch (err: unknown) {
         if (!isMounted) return
-        toast.error('Gagal Memuat Daftar Siswa')
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          toast.error('Gagal Memuat Daftar Siswa')
+        }
         setIsLoading(false)
       }
     }
@@ -251,6 +260,8 @@ export function LaporanRiwayatSiswaPage() {
               description: 'Siswa tidak ditemukan atau bukan milik sekolah ini.',
             })
           }
+        } else if (isForbiddenError(err)) {
+          setIsForbidden(true)
         } else {
           const msg = err instanceof Error ? err.message : 'Gagal memuat riwayat siswa'
           toast.error('Gagal Memuat Riwayat', { description: msg })
@@ -640,6 +651,10 @@ export function LaporanRiwayatSiswaPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Riwayat Siswa" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center gap-3">
@@ -1230,6 +1245,8 @@ export function LaporanRiwayatSiswaPage() {
               </div>
             </DialogContent>
           </Dialog>
+          </>
+          )}
       </Main>
     </>
   )

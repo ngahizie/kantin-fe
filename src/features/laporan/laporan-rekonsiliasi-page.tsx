@@ -35,7 +35,13 @@ import { Main } from '@/components/layout/main'
 import { formatDateTime, formatRupiah } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { LaporanDateFilter, getDefaultDateFilter, LaporanExportButton } from './components'
+import {
+  LaporanDateFilter,
+  getDefaultDateFilter,
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import type { RingkasanRekonsiliasi, ArusPosRekonsiliasiItem, LaporanFilterParams } from './types'
 
@@ -43,6 +49,7 @@ export function LaporanRekonsiliasiPage() {
   const [data, setData] = useState<RingkasanRekonsiliasi | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isError, setIsError] = useState(false)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTrigger, setReloadTrigger] = useState(0)
   const [searchQuery, setSearchQuery] = useState('')
@@ -61,16 +68,21 @@ export function LaporanRekonsiliasiPage() {
       try {
         setIsLoading(true)
         setIsError(false)
+        setIsForbidden(false)
         setErrorMessage('')
         const res = await laporanApi.getRekonsiliasi(dateFilterParams)
         if (!isMounted) return
         setData(res)
       } catch (err: unknown) {
         if (!isMounted) return
-        setIsError(true)
-        const msg = err instanceof Error ? err.message : 'Gagal memuat rekonsiliasi'
-        setErrorMessage(msg)
-        toast.error('Gagal Memuat Laporan', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          setIsError(true)
+          const msg = err instanceof Error ? err.message : 'Gagal memuat rekonsiliasi'
+          setErrorMessage(msg)
+          toast.error('Gagal Memuat Laporan', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -271,6 +283,10 @@ export function LaporanRekonsiliasiPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Cek Selisih & Rekonsiliasi" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -636,6 +652,8 @@ export function LaporanRekonsiliasiPage() {
               </CardContent>
             </Card>
           </div>
+          </>
+          )}
       </Main>
     </>
   )

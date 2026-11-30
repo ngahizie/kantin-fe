@@ -104,7 +104,7 @@ export const KepsekDashboard: React.FC = () => {
         const sevenDays = getLast7Days()
         const weeklyPromises = sevenDays.map((d) =>
           laporanApi
-            .getPenjualanPerKategori({ tanggal: d.dateStr })
+            .getPenjualanPerKategori({ tanggal: d.dateStr }, { silent: true })
             .catch(() => [])
         )
         const weeklyResults = await Promise.allSettled(weeklyPromises)

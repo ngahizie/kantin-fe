@@ -87,7 +87,15 @@ export const AdminDashboard: React.FC = () => {
           typeof pengaturanApi?.getTitikKasirList === 'function' ? pengaturanApi.getTitikKasirList() : Promise.resolve([]),
           typeof laporanApi?.getPenjualan === 'function' ? laporanApi.getPenjualan() : Promise.resolve(null),
           typeof laporanApi?.getPembatalan === 'function' ? laporanApi.getPembatalan() : Promise.resolve([]),
-          apiClient?.get ? apiClient.get('/api/siswa', { params: { batas: 100 } }).catch(() => null) : Promise.resolve(null),
+          apiClient?.get
+            ? apiClient
+                .get('/api/siswa', {
+                  params: { batas: 100 },
+                  silent: true,
+                  skipToast: true,
+                })
+                .catch(() => null)
+            : Promise.resolve(null),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
         ])
 
@@ -115,6 +123,8 @@ export const AdminDashboard: React.FC = () => {
               try {
                 const bulkRes = await apiClient.get('/api/kontrol-kartu/bulk', {
                   params: { siswaIds: ids.join(',') },
+                  silent: true,
+                  skipToast: true,
                 })
                 const bulkList: RawKontrolItem[] = bulkRes.data?.data || []
                 let blocked = 0

@@ -322,8 +322,8 @@ export const laporanApi = {
   ): Promise<RingkasanRekonsiliasi> {
     try {
       const requestConfig = options?.silent
-        ? ({ params, silent: true } as unknown as Record<string, unknown>)
-        : { params }
+        ? { params, silent: true, skipToast: true }
+        : { params, skipForbiddenToast: true }
       const res = await apiClient.get<ApiResponse<RingkasanRekonsiliasi>>(
         '/api/laporan/rekonsiliasi',
         requestConfig
@@ -388,7 +388,7 @@ export const laporanApi = {
   async getPenjualan(params?: LaporanFilterParams): Promise<RingkasanPenjualan> {
     const res = await apiClient.get<ApiResponse<RawRingkasanPenjualan>>(
       '/api/laporan/penjualan',
-      { params }
+      { params, skipForbiddenToast: true }
     )
     const data = res.data?.data
     if (!data) {
@@ -405,7 +405,7 @@ export const laporanApi = {
   ): Promise<BarisPenjualanItem[]> {
     const res = await apiClient.get<ApiResponse<RawBarisPenjualan[]>>(
       '/api/laporan/penjualan/item',
-      { params }
+      { params, skipForbiddenToast: true }
     )
     const rawList = res.data?.data
     if (!Array.isArray(rawList)) {
@@ -427,11 +427,14 @@ export const laporanApi = {
    * Mengambil Penjualan per Kategori Menu
    */
   async getPenjualanPerKategori(
-    params?: LaporanFilterParams
+    params?: LaporanFilterParams,
+    options?: { silent?: boolean }
   ): Promise<BarisPenjualanKategori[]> {
     const res = await apiClient.get<ApiResponse<RawBarisPenjualan[]>>(
       '/api/laporan/penjualan/kategori',
-      { params }
+      options?.silent
+        ? { params, silent: true, skipToast: true }
+        : { params, skipForbiddenToast: true }
     )
     const rawList = res.data?.data
     if (!Array.isArray(rawList)) {
@@ -471,7 +474,8 @@ export const laporanApi = {
    */
   async getSaldoMengendap(): Promise<RingkasanSaldoMengendap> {
     const res = await apiClient.get<ApiResponse<RingkasanSaldoMengendap>>(
-      '/api/laporan/saldo-mengendap'
+      '/api/laporan/saldo-mengendap',
+      { skipForbiddenToast: true }
     )
     const data = res.data?.data
     if (!data) {
@@ -490,7 +494,7 @@ export const laporanApi = {
   async getSiswaSaldoList(search?: string): Promise<SiswaSaldoDetail[]> {
     const res = await apiClient.get<ApiResponse<SiswaSaldoDetail[]>>(
       '/api/laporan/saldo-mengendap/siswa',
-      { params: { search, batas: 50 } }
+      { params: { search, batas: 50 }, skipForbiddenToast: true }
     )
     if (Array.isArray(res.data?.data)) {
       return res.data.data
@@ -512,7 +516,7 @@ export const laporanApi = {
           profil: ProfilSiswaRiwayat
           riwayat: RiwayatBelanjaSiswaItem[]
         }>
-      >(`/api/laporan/siswa/${siswaId}/riwayat`, { params })
+      >(`/api/laporan/siswa/${siswaId}/riwayat`, { params, skipForbiddenToast: true })
       if (res.data?.data) {
         const raw = res.data.data
         return {
@@ -563,7 +567,7 @@ export const laporanApi = {
   ): Promise<RiwayatTransaksiKeseluruhanItem[]> {
     const res = await apiClient.get<ApiResponse<RiwayatTransaksiKeseluruhanItem[]>>(
       '/api/laporan/transaksi-keseluruhan',
-      { params }
+      { params, skipForbiddenToast: true }
     )
     if (Array.isArray(res.data?.data)) {
       return res.data.data.map((r) => {
@@ -605,6 +609,7 @@ export const laporanApi = {
           halaman: safeHalaman,
           ukuran: safeUkuran,
         },
+        skipForbiddenToast: true,
       }
     )
     const rawList = Array.isArray(res.data?.data) ? res.data.data : []
@@ -672,7 +677,7 @@ export const laporanApi = {
   ): Promise<RingkasanKerugianStok> {
     const res = await apiClient.get<ApiResponse<RingkasanKerugianStok>>(
       '/api/laporan/kerugian-stok/ringkasan',
-      { params }
+      { params, skipForbiddenToast: true }
     )
     if (res.data?.data) return res.data.data
 
@@ -696,7 +701,7 @@ export const laporanApi = {
   ): Promise<BarisPembatalanKasir[]> {
     const res = await apiClient.get<ApiResponse<Record<string, unknown>[]>>(
       '/api/laporan/pembatalan',
-      { params }
+      { params, skipForbiddenToast: true }
     )
     const rawList = Array.isArray(res.data?.data) ? res.data.data : []
     if (rawList.length === 0) return []
@@ -712,10 +717,21 @@ export const laporanApi = {
 
     const [siswaRes, titikRes] = await Promise.all([
       needsSiswaLookup
-        ? apiClient.get<ApiResponse<Record<string, unknown>[]>>('/api/siswa', { params: { batas: 50 } }).catch(() => null)
+        ? apiClient
+            .get<ApiResponse<Record<string, unknown>[]>>('/api/siswa', {
+              params: { batas: 50 },
+              silent: true,
+              skipToast: true,
+            })
+            .catch(() => null)
         : Promise.resolve(null),
       needsTitikLookup
-        ? apiClient.get<ApiResponse<Record<string, unknown>[]>>('/api/pengaturan-kantin/titik-kasir').catch(() => null)
+        ? apiClient
+            .get<ApiResponse<Record<string, unknown>[]>>(
+              '/api/pengaturan-kantin/titik-kasir',
+              { silent: true, skipToast: true }
+            )
+            .catch(() => null)
         : Promise.resolve(null),
     ])
 
@@ -781,7 +797,7 @@ export const laporanApi = {
   ): Promise<BarisPenjualanDimensi[]> {
     const res = await apiClient.get<ApiResponse<BarisPenjualanDimensi[]>>(
       '/api/laporan/penjualan/titik',
-      { params }
+      { params, silent: true, skipToast: true }
     )
     const rows = res.data?.data
     if (!Array.isArray(rows)) {
@@ -798,7 +814,7 @@ export const laporanApi = {
   ): Promise<BarisPenjualanDimensi[]> {
     const res = await apiClient.get<ApiResponse<BarisPenjualanDimensi[]>>(
       '/api/laporan/penjualan/petugas',
-      { params }
+      { params, silent: true, skipToast: true }
     )
     const rows = res.data?.data
     if (!Array.isArray(rows)) {
@@ -816,7 +832,7 @@ export const laporanApi = {
   ): Promise<LaporanPerSiswa> {
     const res = await apiClient.get<ApiResponse<LaporanPerSiswa>>(
       '/api/laporan/per-siswa',
-      { params: { ...params, siswaId } }
+      { params: { ...params, siswaId }, silent: true, skipToast: true }
     )
     const data = res.data?.data
     if (!data) {

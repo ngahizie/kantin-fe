@@ -2,7 +2,12 @@ import { useMemo } from 'react'
 import {
   Sidebar as ShadcnSidebar,
   SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
   SidebarRail,
 } from '@/components/ui/sidebar'
 import { useLayout } from '@/context/layout-provider'
@@ -18,12 +23,12 @@ interface SidebarProps {
 
 export function Sidebar({ className }: SidebarProps) {
   const { collapsible, variant } = useLayout()
-  const { currentRole, schoolName, canteenName } = useRoleStore()
+  const { currentRole, allowedReports, schoolName, canteenName } = useRoleStore()
 
-  // Filter navigasi sidebar dinamis sesuai role yang sedang aktif
+  // Filter navigasi sidebar dinamis sesuai role yang sedang aktif & laporanDiizinkan
   const filteredNavGroups = useMemo(() => {
-    return filterNavGroupsByRole(sidebarData.navGroups, currentRole)
-  }, [currentRole])
+    return filterNavGroupsByRole(sidebarData.navGroups, currentRole, allowedReports)
+  }, [currentRole, allowedReports])
 
   const teams = [
     {
@@ -40,13 +45,26 @@ export function Sidebar({ className }: SidebarProps) {
       </SidebarHeader>
 
       <SidebarContent>
-        {filteredNavGroups.map((props) => (
-          <NavGroup key={props.title} {...props} />
-        ))}
+        {!currentRole ? (
+          <SidebarGroup data-testid='sidebar-role-skeleton'>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <SidebarMenuItem key={idx}>
+                    <SidebarMenuSkeleton showIcon />
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : (
+          filteredNavGroups.map((props) => (
+            <NavGroup key={props.title} {...props} />
+          ))
+        )}
       </SidebarContent>
 
       <SidebarRail />
     </ShadcnSidebar>
   )
 }
-

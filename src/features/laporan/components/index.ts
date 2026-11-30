@@ -1,4 +1,5 @@
 export * from './laporan-date-filter'
 export * from './date-filter-utils'
 export * from './laporan-export-button'
-
+export * from './laporan-forbidden-state'
+export { isForbiddenError } from '../laporan-utils'
