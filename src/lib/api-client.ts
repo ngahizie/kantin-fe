@@ -13,6 +13,7 @@ declare module 'axios' {
   export interface AxiosRequestConfig {
     silent?: boolean
     skipToast?: boolean
+    skipForbiddenToast?: boolean
   }
 }
 import { toast } from 'sonner'
@@ -136,6 +137,9 @@ apiClient.interceptors.response.use(
       (error.config as { silent?: boolean; skipToast?: boolean } | undefined)?.silent ||
       (error.config as { silent?: boolean; skipToast?: boolean } | undefined)?.skipToast
     )
+    const skipForbiddenToast = Boolean(
+      (error.config as { skipForbiddenToast?: boolean } | undefined)?.skipForbiddenToast
+    )
 
     if (status === 401) {
       // Token expired atau unauthenticated - bersihkan auth & keranjang kasir (issue #143)
@@ -155,7 +159,7 @@ apiClient.interceptors.response.use(
         window.location.href = '/sign-in'
       }
     } else if (status === 403) {
-      if (!isSilent) {
+      if (!isSilent && !skipForbiddenToast) {
         toast.error('Anda tidak memiliki hak akses untuk aksi ini')
       }
     } else if (status === 503) {

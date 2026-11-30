@@ -19,13 +19,20 @@ import { Main } from '@/components/layout/main'
 import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
-import { LaporanDateFilter, getDefaultDateFilter, LaporanExportButton } from './components'
+import {
+  LaporanDateFilter,
+  getDefaultDateFilter,
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import type { BarisPembatalanKasir, LaporanFilterParams } from './types'
 
 export function LaporanPembatalanPage() {
   const [rows, setRows] = useState<BarisPembatalanKasir[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
   const [dateFilterParams, setDateFilterParams] = useState<LaporanFilterParams>(
@@ -40,13 +47,18 @@ export function LaporanPembatalanPage() {
     const init = async () => {
       try {
         setIsLoading(true)
+        setIsForbidden(false)
         const data = await laporanApi.getPembatalan(dateFilterParams)
         if (!isMounted) return
         setRows(data)
       } catch (err: unknown) {
         if (!isMounted) return
-        const msg = err instanceof Error ? err.message : 'Gagal memuat data pembatalan kasir'
-        toast.error('Gagal Memuat Laporan Pembatalan Kasir', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          const msg = err instanceof Error ? err.message : 'Gagal memuat data pembatalan kasir'
+          toast.error('Gagal Memuat Laporan Pembatalan Kasir', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -157,6 +169,10 @@ export function LaporanPembatalanPage() {
       </Header>
 
       <Main className='space-y-6'>
+        {isForbidden ? (
+          <LaporanForbiddenState reportTitle='Laporan Pembatalan Kasir' />
+        ) : (
+        <>
         <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
           <div>
             <h1 className='text-2xl font-bold tracking-tight text-foreground'>
@@ -361,6 +377,8 @@ export function LaporanPembatalanPage() {
             </div>
           </CardContent>
         </Card>
+        </>
+        )}
       </Main>
     </>
   )

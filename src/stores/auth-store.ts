@@ -4,6 +4,11 @@ import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import apiClient from '@/lib/api-client'
 import { DEFAULT_IDLE_TIMEOUT_SECONDS } from '@/lib/idle-timeout'
+import {
+  resetRoleMismatchWarning,
+  resolveRoleFromPeran,
+  resolveUserRoleSafe,
+} from '@/lib/role-utils'
 
 const ACCESS_TOKEN_COOKIE = 'kantin_access_token'
 const ACCESS_TOKEN_STORAGE = 'kantin_token'
@@ -18,7 +23,17 @@ export interface AuthUser {
   sekolahNama: string
   roles: string[]
   currentRole: UserRole
+  allowedReports?: string[]
   exp?: number
+}
+
+interface AuthMePayload {
+  userId?: string | number
+  nama?: string
+  peran?: string
+  sekolahId?: number
+  idleTimeoutSeconds?: number
+  laporanDiizinkan?: unknown
 }
 
 interface AuthState {
@@ -34,15 +49,47 @@ interface AuthState {
     signOut: () => Promise<void>
     verifySession: () => Promise<boolean>
     isAuthenticated: () => boolean
-    hasRole: (allowedRoles: UserRole[]) => boolean
+    hasRole: (allowedRoles: UserRole[], requiredReports?: string[]) => boolean
   }
+}
+
+function normalizeUserRole(user: AuthUser): AuthUser | null {
+  const effectiveRole = resolveUserRoleSafe(user.roles, user.currentRole)
+  if (!effectiveRole) return null
+  if (effectiveRole === user.currentRole) return user
+  return { ...user, currentRole: effectiveRole }
+}
+
+function reconcilePeranWithUser(
+  peran: string | undefined,
+  existingUser: AuthUser | null
+): UserRole | null {
+  const mapped = resolveRoleFromPeran(peran)
+  if (!mapped) return null
+
+  // Catatan KlaimResolver BE: BENDAHARA dan TATA_USAHA sama-sama bermuara ke AktorKantin.TU_SEKOLAH.
+  // Jangan turunkan peran 'bendahara' menjadi 'tu' saat /api/auth/me mengembalikan peran='TU_SEKOLAH'.
+  const hasBendaharaRole =
+    existingUser?.currentRole === 'bendahara' ||
+    Boolean(
+      existingUser?.roles?.some(
+        (r) => r.trim().toUpperCase() === 'ROLE_BENDAHARA'
+      )
+    )
+  if (mapped === 'tu' && hasBendaharaRole) {
+    return 'bendahara'
+  }
+
+  return mapped
 }
 
 function parseStoredUser(): AuthUser | null {
   if (typeof window === 'undefined') return null
   try {
     const raw = localStorage.getItem(AUTH_USER_STORAGE)
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AuthUser
+    return normalizeUserRole(parsed)
   } catch {
     return null
   }
@@ -61,15 +108,31 @@ function parseStoredToken(): string {
   return localStorage.getItem(ACCESS_TOKEN_STORAGE) || ''
 }
 
+function syncRoleStoreFromUser(user: AuthUser | null) {
+  const roleStore = useRoleStore.getState()
+  if (user) {
+    roleStore.setRole(user.currentRole)
+    roleStore.setAllowedReports(
+      Array.isArray(user.allowedReports) ? user.allowedReports : null
+    )
+    roleStore.setSchoolName(user.sekolahNama)
+    roleStore.setUserName(user.nama)
+    roleStore.setUserEmail(user.username || user.email)
+  } else {
+    roleStore.setRole(null)
+    roleStore.setAllowedReports(null)
+    roleStore.setSchoolName('')
+    roleStore.setUserName('')
+    roleStore.setUserEmail('')
+  }
+}
+
 export const useAuthStore = create<AuthState>()((set, get) => {
   const initialToken = parseStoredToken()
   const initialUser = parseStoredUser()
 
   if (initialUser) {
-    useRoleStore.getState().setRole(initialUser.currentRole)
-    useRoleStore.getState().setSchoolName(initialUser.sekolahNama)
-    useRoleStore.getState().setUserName(initialUser.nama)
-    useRoleStore.getState().setUserEmail(initialUser.username || initialUser.email)
+    syncRoleStoreFromUser(initialUser)
   }
 
   return {
@@ -79,21 +142,17 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
 
       setUser: (user) => {
-        if (user) {
-          localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(user))
-          // Sinkronisasi ke useRoleStore untuk header, sidebar, dan profil
-          useRoleStore.getState().setRole(user.currentRole)
-          useRoleStore.getState().setSchoolName(user.sekolahNama)
-          useRoleStore.getState().setUserName(user.nama)
-          useRoleStore.getState().setUserEmail(user.username || user.email)
+        const normalizedUser = user ? normalizeUserRole(user) : null
+        if (normalizedUser) {
+          localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(normalizedUser))
+          syncRoleStoreFromUser(normalizedUser)
         } else {
           localStorage.removeItem(AUTH_USER_STORAGE)
-          useRoleStore.getState().setUserName('')
-          useRoleStore.getState().setUserEmail('')
+          syncRoleStoreFromUser(null)
         }
         // Kosongkan keranjang agar tidak membawa item dari sesi sebelumnya (issue #143)
         useCartStore.getState().clearCart()
-        set((state) => ({ ...state, auth: { ...state.auth, user } }))
+        set((state) => ({ ...state, auth: { ...state.auth, user: normalizedUser } }))
       },
 
       setAccessToken: (accessToken) => {
@@ -121,10 +180,8 @@ export const useAuthStore = create<AuthState>()((set, get) => {
           sessionStorage.removeItem(ACCESS_TOKEN_STORAGE)
           sessionStorage.removeItem(AUTH_USER_STORAGE)
         }
-        useRoleStore.getState().setRole('admin')
-        useRoleStore.getState().setSchoolName('')
-        useRoleStore.getState().setUserName('')
-        useRoleStore.getState().setUserEmail('')
+        resetRoleMismatchWarning()
+        syncRoleStoreFromUser(null)
         // Kosongkan keranjang saat pengguna keluar / reset auth (issue #143)
         useCartStore.getState().clearCart()
         set((state) => ({
@@ -169,14 +226,69 @@ export const useAuthStore = create<AuthState>()((set, get) => {
           })
 
           if (res.status === 200) {
-            const konteks = (res.data as { data?: { idleTimeoutSeconds?: number } })?.data
+            const konteks = (res.data as { data?: AuthMePayload })?.data
             const detik = Number(konteks?.idleTimeoutSeconds)
-            if (Number.isFinite(detik) && detik > 0) {
-              set((state) => ({
-                ...state,
-                auth: { ...state.auth, idleTimeoutSeconds: detik },
-              }))
+            const currentUser = get().auth.user || parseStoredUser()
+            const reconciledRole = reconcilePeranWithUser(
+              konteks?.peran,
+              currentUser
+            )
+            const allowedReports = Array.isArray(konteks?.laporanDiizinkan)
+              ? konteks.laporanDiizinkan.filter(
+                  (item): item is string => typeof item === 'string'
+                )
+              : undefined
+
+            if (reconciledRole) {
+              useRoleStore.getState().setRole(reconciledRole)
             }
+            if (allowedReports !== undefined) {
+              useRoleStore.getState().setAllowedReports(allowedReports)
+            }
+
+            let nextUser = currentUser
+            if (currentUser && (reconciledRole || allowedReports !== undefined)) {
+              const updatedRole = reconciledRole ?? currentUser.currentRole
+              const roleChanged = updatedRole !== currentUser.currentRole
+              const reportsChanged =
+                allowedReports !== undefined &&
+                JSON.stringify(currentUser.allowedReports) !==
+                  JSON.stringify(allowedReports)
+
+              if (roleChanged || reportsChanged) {
+                nextUser = {
+                  ...currentUser,
+                  currentRole: updatedRole,
+                  ...(allowedReports !== undefined ? { allowedReports } : {}),
+                }
+                localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(nextUser))
+              }
+            } else if (!currentUser && reconciledRole && konteks?.userId) {
+              nextUser = {
+                userId: konteks.userId,
+                nama: konteks.nama || 'Staf Kantin',
+                email: '',
+                sekolahId: konteks.sekolahId ?? 1,
+                sekolahNama: useRoleStore.getState().schoolName || 'PAUD SKOOLIA',
+                roles: konteks.peran ? [`ROLE_${konteks.peran}`] : [],
+                currentRole: reconciledRole,
+                ...(allowedReports !== undefined ? { allowedReports } : {}),
+              }
+              localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(nextUser))
+            }
+
+            set((state) => ({
+              ...state,
+              auth: {
+                ...state.auth,
+                user: nextUser,
+                idleTimeoutSeconds:
+                  Number.isFinite(detik) && detik > 0
+                    ? detik
+                    : state.auth.idleTimeoutSeconds,
+              },
+            }))
+
             return true
           }
           return false
@@ -215,10 +327,21 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         }
       },
 
-      hasRole: (allowedRoles: UserRole[]) => {
+      hasRole: (allowedRoles: UserRole[], requiredReports?: string[]) => {
         const user = get().auth.user || parseStoredUser()
-        if (!user) return false
-        return allowedRoles.includes(user.currentRole)
+        const activeRole =
+          (user ? resolveUserRoleSafe(user.roles, user.currentRole) : null) ??
+          useRoleStore.getState().currentRole
+        if (!activeRole) return false
+        if (!allowedRoles.includes(activeRole)) return false
+
+        if (requiredReports && requiredReports.length > 0) {
+          const allowedReports = useRoleStore.getState().allowedReports
+          if (Array.isArray(allowedReports)) {
+            return requiredReports.some((kode) => allowedReports.includes(kode))
+          }
+        }
+        return true
       },
     },
   }

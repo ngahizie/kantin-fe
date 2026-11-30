@@ -18,7 +18,7 @@ import { ScrollArea } from './ui/scroll-area'
 export function CommandMenu() {
   const navigate = useNavigate()
   const { open, setOpen } = useSearch()
-  const { currentRole } = useRoleStore()
+  const { currentRole, allowedReports } = useRoleStore()
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -29,8 +29,12 @@ export function CommandMenu() {
   )
 
   const allowedNavGroups = React.useMemo(() => {
-    return filterNavGroupsByRole(sidebarData.navGroups, currentRole)
-  }, [currentRole])
+    return filterNavGroupsByRole(
+      sidebarData.navGroups,
+      currentRole,
+      allowedReports
+    )
+  }, [currentRole, allowedReports])
 
   return (
     <CommandDialog

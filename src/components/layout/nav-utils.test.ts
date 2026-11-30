@@ -180,5 +180,24 @@ describe('filterNavGroupsByRole', () => {
     expect(subReportTitles).toContain('Riwayat Transaksi')
     expect(subReportTitles).not.toContain('Riwayat Per Siswa')
     expect(subReportTitles).not.toContain('Detail Riwayat Siswa')
+    expect(subReportTitles).not.toContain('Pembatalan Kasir')
+    expect(saldoGroup?.items.map((i) => i.title)).not.toContain('Data Siswa & Kartu')
+    expect(laporanGroup?.items.find((i) => i.title === 'Pengaturan Kantin')).toBeUndefined()
+  })
+
+  it('mengembalikan menu kosong saat peran null/belum terhidrasi dan menghormati laporanDiizinkan dari BE', () => {
+    expect(filterNavGroupsByRole(sidebarData.navGroups, null)).toEqual([])
+
+    const kepsekFiltered = filterNavGroupsByRole(sidebarData.navGroups, 'kepsek', [
+      'PENJUALAN',
+      'REKONSILIASI',
+    ])
+    const laporanGroup = kepsekFiltered.find((g) => g.title === 'Laporan & Pengaturan')
+    const laporanMenu = laporanGroup?.items.find((i) => i.title === 'Laporan Keuangan')
+    const subReportTitles = (
+      laporanMenu && 'items' in laporanMenu ? (laporanMenu as NavCollapsible).items : []
+    ).map((s) => s.title)
+
+    expect(subReportTitles).toEqual(['Cek Selisih Uang', 'Penjualan & Keuntungan', 'Laporan Keuntungan'])
   })
 })

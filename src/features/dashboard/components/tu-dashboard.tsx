@@ -81,7 +81,14 @@ export const TuDashboard: React.FC = () => {
         const [saldoRes, trxRes, setoranRes] = await Promise.allSettled([
           typeof laporanApi?.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
-          apiClient?.get ? apiClient.get('/api/saldo/setoran-tu/rekap').catch(() => null) : Promise.resolve(null),
+          apiClient?.get
+            ? apiClient
+                .get('/api/saldo/setoran-tu/rekap', {
+                  silent: true,
+                  skipToast: true,
+                })
+                .catch(() => null)
+            : Promise.resolve(null),
         ])
 
         if (!isMounted) return

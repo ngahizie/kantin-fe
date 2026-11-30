@@ -7,6 +7,7 @@ import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Sidebar } from './sidebar'
 
 let mockIsMobile = false
+let mockCurrentRole: string | null = 'pengelola'
 
 vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => mockIsMobile,
@@ -27,7 +28,8 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/stores/use-role-store', () => ({
   useRoleStore: () => ({
-    currentRole: 'pengelola',
+    currentRole: mockCurrentRole,
+    allowedReports: null,
     schoolName: 'PAUD SKOOLIA',
     canteenName: 'Kantin SKOOLIA',
   }),
@@ -36,6 +38,7 @@ vi.mock('@/stores/use-role-store', () => ({
 describe('Sidebar border styling', () => {
   beforeEach(() => {
     mockIsMobile = false
+    mockCurrentRole = 'pengelola'
     document.documentElement.classList.remove('dark')
   })
 
@@ -104,5 +107,53 @@ describe('Sidebar border styling', () => {
     expect(mobileStyle.borderRightStyle).toBe('solid')
     expect(mobileStyle.borderRightColor).not.toBe('rgba(0, 0, 0, 0)')
     expect(mobileStyle.borderRightColor).not.toBe('transparent')
+  })
+
+  it('menampilkan skeleton saat peran masih null/belum terhidrasi tanpa membocorkan menu admin (#237)', async () => {
+    mockCurrentRole = null
+    const screen = await render(
+      <LayoutProvider>
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar />
+        </SidebarProvider>
+      </LayoutProvider>
+    )
+
+    await expect
+      .element(screen.getByTestId('sidebar-role-skeleton'))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Pengaturan Kantin'))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Data Siswa & Kartu'))
+      .not.toBeInTheDocument()
+  })
+
+  it('menyembunyikan menu admin dan menu terlarang pada sidebar kepsek (#237)', async () => {
+    mockCurrentRole = 'kepsek'
+    const screen = await render(
+      <LayoutProvider>
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar />
+        </SidebarProvider>
+      </LayoutProvider>
+    )
+
+    await expect
+      .element(screen.getByText('Dashboard Ringkasan'))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Pengaturan Kantin'))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Data Siswa & Kartu'))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Batasan Jajan Siswa'))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Manajemen Stok'))
+      .not.toBeInTheDocument()
   })
 })

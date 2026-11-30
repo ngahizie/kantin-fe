@@ -40,7 +40,13 @@ import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportMultiSectionPdf } from '@/lib/pdfExport'
 import { useRoleStore } from '@/stores/use-role-store'
-import { LaporanDateFilter, getDefaultDateFilter, LaporanExportButton } from './components'
+import {
+  LaporanDateFilter,
+  getDefaultDateFilter,
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import { formatMargin, getCategoryBadgeClass } from './laporan-utils'
 import type {
@@ -63,6 +69,7 @@ export function LaporanPenjualanPage() {
   const [petugasList, setPetugasList] = useState<BarisPenjualanDimensi[]>([])
   const [kasirs, setKasirs] = useState<BarisPenjualanKasir[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [isKasirError, setIsKasirError] = useState(false)
   const [isRetryingKasir, setIsRetryingKasir] = useState(false)
 
@@ -85,6 +92,7 @@ export function LaporanPenjualanPage() {
     const init = async () => {
       try {
         setIsLoading(true)
+        setIsForbidden(false)
         setIsKasirError(false)
         const [resRingkasan, resItems, resKategoris, resTitik, resPetugas] = await Promise.all([
           laporanApi.getPenjualan(dateFilterParams),
@@ -110,8 +118,12 @@ export function LaporanPenjualanPage() {
         setIsKasirError(kasirFailed)
       } catch (err: unknown) {
         if (!isMounted) return
-        const msg = err instanceof Error ? err.message : 'Gagal memuat data penjualan'
-        toast.error('Gagal Memuat Laporan Penjualan', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          const msg = err instanceof Error ? err.message : 'Gagal memuat data penjualan'
+          toast.error('Gagal Memuat Laporan Penjualan', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -495,6 +507,10 @@ export function LaporanPenjualanPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Penjualan" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -1161,6 +1177,8 @@ export function LaporanPenjualanPage() {
               </TabsContent>
             ))}
           </Tabs>
+          </>
+          )}
       </Main>
     </>
   )

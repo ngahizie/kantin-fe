@@ -36,7 +36,13 @@ import { Main } from '@/components/layout/main'
 import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
-import { LaporanDateFilter, getDefaultDateFilter, LaporanExportButton } from './components'
+import {
+  LaporanDateFilter,
+  getDefaultDateFilter,
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi, MAX_KERUGIAN_STOK_PAGE_SIZE } from './api/laporan-api'
 import type { BarisKerugianStok, RingkasanKerugianStok, LaporanFilterParams } from './types'
 
@@ -102,6 +108,7 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
   const [isLoadingAllForFilter, setIsLoadingAllForFilter] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [isError, setIsError] = useState(false)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [reloadTrigger, setReloadTrigger] = useState(0)
 
@@ -126,6 +133,7 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
       try {
         setIsLoading(true)
         setIsError(false)
+        setIsForbidden(false)
         setErrorMessage('')
         const [resHalaman, resRingkasan] = await Promise.all([
           laporanApi.getKerugianStokHalaman({
@@ -146,10 +154,14 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
         setRingkasan(resRingkasan)
       } catch (err: unknown) {
         if (!isMounted) return
-        setIsError(true)
-        const msg = err instanceof Error ? err.message : 'Gagal memuat kerugian stok'
-        setErrorMessage(msg)
-        toast.error('Gagal Memuat Laporan', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          setIsError(true)
+          const msg = err instanceof Error ? err.message : 'Gagal memuat kerugian stok'
+          setErrorMessage(msg)
+          toast.error('Gagal Memuat Laporan', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -362,6 +374,10 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Kerugian Stok" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -704,6 +720,8 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
               </CardContent>
             </Card>
           </div>
+          </>
+          )}
       </Main>
     </>
   )

@@ -1,6 +1,7 @@
 import { ShieldAlert } from 'lucide-react'
 import { BackofficeHeader } from '@/components/layout/backoffice-header'
 import { Main } from '@/components/layout/main'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useRoleStore } from '@/stores/use-role-store'
 import { PengelolaDashboard } from './components/pengelola-dashboard'
 import { TuDashboard } from './components/tu-dashboard'
@@ -12,6 +13,23 @@ export function DashboardPage() {
   const { currentRole } = useRoleStore()
 
   const renderDashboardByRole = () => {
+    if (!currentRole) {
+      return (
+        <div className='space-y-6' data-testid='dashboard-role-skeleton'>
+          <div className='space-y-2'>
+            <Skeleton className='h-8 w-56' />
+            <Skeleton className='h-4 w-80' />
+          </div>
+          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-4'>
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <Skeleton key={idx} className='h-28 w-full rounded-xl' />
+            ))}
+          </div>
+          <Skeleton className='h-64 w-full rounded-xl' />
+        </div>
+      )
+    }
+
     switch (currentRole) {
       case 'pengelola':
         return <PengelolaDashboard />

@@ -37,7 +37,11 @@ import { Main } from '@/components/layout/main'
 import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
 import { exportMultiSectionPdf, type PdfTableSection } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
-import { LaporanExportButton } from './components'
+import {
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import type {
   RingkasanSaldoMengendap,
@@ -47,7 +51,7 @@ import type {
 export function LaporanSaldoMengendapPage() {
   const { currentRole } = useRoleStore()
   const authUser = useAuthStore((s) => s.auth.user)
-  const activeRole: UserRole = currentRole || authUser?.currentRole || 'admin'
+  const activeRole: UserRole | null = currentRole || authUser?.currentRole || null
 
   const isTuOrBendahara = activeRole === 'tu' || activeRole === 'bendahara'
   const isAdmin = activeRole === 'admin'
@@ -56,6 +60,7 @@ export function LaporanSaldoMengendapPage() {
   const [ringkasan, setRingkasan] = useState<RingkasanSaldoMengendap | null>(null)
   const [siswaList, setSiswaList] = useState<SiswaSaldoDetail[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -73,6 +78,7 @@ export function LaporanSaldoMengendapPage() {
     const init = async () => {
       try {
         setIsLoading(true)
+        setIsForbidden(false)
         setLoadError(null)
         // 1. Ringkasan selalu dipanggil (TU/Bendahara, Admin Sekolah, Kepala Sekolah)
         const ringkasanPromise = laporanApi.getSaldoMengendap()
@@ -98,9 +104,13 @@ export function LaporanSaldoMengendapPage() {
         setSiswaList(resSiswa || [])
       } catch (err: unknown) {
         if (!isMounted) return
-        const msg = err instanceof Error ? err.message : 'Gagal memuat total saldo siswa'
-        setLoadError(msg)
-        toast.error('Gagal Memuat Laporan', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          const msg = err instanceof Error ? err.message : 'Gagal memuat total saldo siswa'
+          setLoadError(msg)
+          toast.error('Gagal Memuat Laporan', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -261,6 +271,10 @@ export function LaporanSaldoMengendapPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Total Saldo Siswa" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -505,6 +519,8 @@ export function LaporanSaldoMengendapPage() {
                 </CardContent>
               </Card>
             </div>
+          )}
+          </>
           )}
       </Main>
     </>

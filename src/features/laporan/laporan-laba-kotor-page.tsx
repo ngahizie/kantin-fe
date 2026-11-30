@@ -30,6 +30,8 @@ import {
   LaporanDateFilter,
   getDefaultDateFilter,
   LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
 } from './components'
 import { laporanApi } from './api/laporan-api'
 import { getCategoryBadgeClass } from './laporan-utils'
@@ -81,6 +83,7 @@ export function LaporanLabaKotorPage() {
   const [ringkasan, setRingkasan] = useState<RingkasanPenjualan | null>(null)
   const [items, setItems] = useState<BarisPenjualanItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [marginFilter, setMarginFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL')
@@ -99,6 +102,7 @@ export function LaporanLabaKotorPage() {
     const init = async () => {
       try {
         setIsLoading(true)
+        setIsForbidden(false)
         const [resRingkasan, resItems] = await Promise.all([
           laporanApi.getPenjualan(dateFilterParams),
           laporanApi.getPenjualanPerItem(dateFilterParams),
@@ -108,8 +112,12 @@ export function LaporanLabaKotorPage() {
         setItems(resItems)
       } catch (err: unknown) {
         if (!isMounted) return
-        const msg = err instanceof Error ? err.message : 'Gagal memuat laporan keuntungan'
-        toast.error('Gagal Memuat Laporan Keuntungan', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          const msg = err instanceof Error ? err.message : 'Gagal memuat laporan keuntungan'
+          toast.error('Gagal Memuat Laporan Keuntungan', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -299,6 +307,10 @@ export function LaporanLabaKotorPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Keuntungan" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -569,6 +581,8 @@ export function LaporanLabaKotorPage() {
               </CardContent>
             </Card>
           </div>
+          </>
+          )}
       </Main>
     </>
   )

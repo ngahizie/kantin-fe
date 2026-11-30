@@ -83,7 +83,14 @@ export const BendaharaDashboard: React.FC = () => {
           typeof laporanApi.getRekonsiliasi === 'function' ? laporanApi.getRekonsiliasi(undefined, { silent: true }) : Promise.resolve(null),
           typeof laporanApi.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 25 }) : Promise.resolve([]),
-          apiClient?.get ? apiClient.get('/api/saldo/setoran-tu/rekap').catch(() => null) : Promise.resolve(null),
+          apiClient?.get
+            ? apiClient
+                .get('/api/saldo/setoran-tu/rekap', {
+                  silent: true,
+                  skipToast: true,
+                })
+                .catch(() => null)
+            : Promise.resolve(null),
         ])
 
         if (!isMounted) return

@@ -29,3 +29,11 @@ export function getCategoryBadgeClass(kategori: string): string {
   }
   return 'border-border bg-muted text-muted-foreground'
 }
+
+/**
+ * Memeriksa apakah error berasal dari penolakan otorisasi backend (HTTP 403 Forbidden).
+ */
+export function isForbiddenError(err: unknown): boolean {
+  const obj = err as { response?: { status?: number }; status?: number } | null
+  return obj?.response?.status === 403 || obj?.status === 403
+}

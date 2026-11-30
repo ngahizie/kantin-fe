@@ -281,4 +281,95 @@ describe('useAuthStore', () => {
 
     getSpy.mockRestore()
   })
+
+  it('useRoleStore default ke null tanpa fallback admin dan auth.reset mengembalikan peran ke null (#237)', async () => {
+    const useAuthStore = await importAuthStore()
+    const { useRoleStore } = await import('./use-role-store')
+
+    expect(useRoleStore.getState().currentRole).toBeNull()
+
+    useAuthStore.getState().auth.setUser({ ...sampleUser })
+    expect(useRoleStore.getState().currentRole).toBe('admin')
+
+    useAuthStore.getState().auth.reset()
+    expect(useRoleStore.getState().currentRole).toBeNull()
+    expect(useRoleStore.getState().allowedReports).toBeNull()
+  })
+
+  it('verifySession merekonsiliasi peran KEPSEK dan laporanDiizinkan dari /api/auth/me di atas stale cache (#237)', async () => {
+    const useAuthStore = await importAuthStore()
+    const { useRoleStore } = await import('./use-role-store')
+
+    const expFuture = Math.floor(Date.now() / 1000) + 3600
+    const validJwt = `header.${btoa(JSON.stringify({ exp: expFuture }))}.sig`
+    useAuthStore.getState().auth.setAccessToken(validJwt)
+    useAuthStore.getState().auth.setUser({
+      ...sampleUser,
+      roles: ['ROLE_KEPSEK'],
+      currentRole: 'admin' as never,
+    })
+
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      status: 200,
+      data: {
+        code: 200,
+        data: {
+          userId: '11',
+          nama: 'Kepala Sekolah',
+          peran: 'KEPSEK',
+          sekolahId: 10,
+          idleTimeoutSeconds: 180,
+          laporanDiizinkan: ['PENJUALAN', 'REKONSILIASI', 'KERUGIAN_STOK'],
+        },
+      },
+    })
+
+    const isValid = await useAuthStore.getState().auth.verifySession()
+
+    expect(isValid).toBe(true)
+    expect(useRoleStore.getState().currentRole).toBe('kepsek')
+    expect(useAuthStore.getState().auth.user?.currentRole).toBe('kepsek')
+    expect(useRoleStore.getState().allowedReports).toEqual([
+      'PENJUALAN',
+      'REKONSILIASI',
+      'KERUGIAN_STOK',
+    ])
+
+    getSpy.mockRestore()
+  })
+
+  it('verifySession mempertahankan peran bendahara saat /api/auth/me mengirim TU_SEKOLAH (#237)', async () => {
+    const useAuthStore = await importAuthStore()
+    const { useRoleStore } = await import('./use-role-store')
+
+    const expFuture = Math.floor(Date.now() / 1000) + 3600
+    const validJwt = `header.${btoa(JSON.stringify({ exp: expFuture }))}.sig`
+    useAuthStore.getState().auth.setAccessToken(validJwt)
+    useAuthStore.getState().auth.setUser({
+      ...sampleUser,
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      status: 200,
+      data: {
+        code: 200,
+        data: {
+          userId: '4',
+          nama: 'Bendahara Sekolah',
+          peran: 'TU_SEKOLAH',
+          sekolahId: 10,
+        },
+      },
+    })
+
+    const isValid = await useAuthStore.getState().auth.verifySession()
+
+    expect(isValid).toBe(true)
+    expect(useRoleStore.getState().currentRole).toBe('bendahara')
+    expect(useAuthStore.getState().auth.user?.currentRole).toBe('bendahara')
+
+    getSpy.mockRestore()
+  })
 })

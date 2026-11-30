@@ -1,5 +1,9 @@
 import { create } from 'zustand'
-import { ROLE_LABELS, type UserRole } from '@/lib/role-utils'
+import {
+  ROLE_LABELS,
+  resolveUserRoleSafe,
+  type UserRole,
+} from '@/lib/role-utils'
 
 export type { UserRole }
 
@@ -54,7 +58,7 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
  * - kasir -> /kasir
  * - pengelola, tu, bendahara, kepsek, admin -> / (Dashboard)
  */
-export function getRoleHomePath(role?: UserRole | string): string {
+export function getRoleHomePath(role?: UserRole | string | null): string {
   if (role === 'kasir') {
     return '/kasir'
   }
@@ -72,13 +76,17 @@ function getStoredUser() {
 }
 
 interface RoleStoreState {
-  currentRole: UserRole
+  /** `null` berarti peran belum diketahui / belum terhidrasi (fail-closed, tidak pernah default ke 'admin'). */
+  currentRole: UserRole | null
+  /** Daftar kode JenisLaporan yang diizinkan dari `GET /api/auth/me` (null bila BE belum menyediakannya). */
+  allowedReports: string[] | null
   schoolName: string
   canteenName: string
   moduleStatus: 'ONLINE' | 'STANDALONE' | 'MAINTENANCE'
   userName: string
   userEmail: string
-  setRole: (role: UserRole) => void
+  setRole: (role: UserRole | null) => void
+  setAllowedReports: (reports: string[] | null) => void
   setModuleStatus: (status: 'ONLINE' | 'STANDALONE' | 'MAINTENANCE') => void
   setSchoolName: (name: string) => void
   setUserName: (name: string) => void
@@ -86,15 +94,25 @@ interface RoleStoreState {
 }
 
 const storedUser = getStoredUser()
+const initialStoredRole = storedUser
+  ? resolveUserRoleSafe(storedUser.roles, storedUser.currentRole)
+  : null
+const initialAllowedReports = Array.isArray(storedUser?.allowedReports)
+  ? (storedUser.allowedReports as unknown[]).filter(
+      (item): item is string => typeof item === 'string'
+    )
+  : null
 
 export const useRoleStore = create<RoleStoreState>((set) => ({
-  currentRole: (storedUser?.currentRole as UserRole) || 'admin',
+  currentRole: initialStoredRole,
+  allowedReports: initialAllowedReports,
   schoolName: storedUser?.sekolahNama || 'PAUD SKOOLIA',
   canteenName: 'Kantin SKOOLIA',
   moduleStatus: 'ONLINE',
   userName: storedUser?.nama || '',
-  userEmail: storedUser?.email || '',
+  userEmail: storedUser?.username || storedUser?.email || '',
   setRole: (role) => set({ currentRole: role }),
+  setAllowedReports: (reports) => set({ allowedReports: reports }),
   setModuleStatus: (status) => set({ moduleStatus: status }),
   setSchoolName: (name) => set({ schoolName: name }),
   setUserName: (name) => set({ userName: name }),

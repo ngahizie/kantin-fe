@@ -45,7 +45,13 @@ import { escapeHtml } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { exportTableToExcel } from '@/lib/excelExport'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { LaporanDateFilter, getDefaultDateFilter, LaporanExportButton } from './components'
+import {
+  LaporanDateFilter,
+  getDefaultDateFilter,
+  LaporanExportButton,
+  LaporanForbiddenState,
+  isForbiddenError,
+} from './components'
 import { laporanApi } from './api/laporan-api'
 import {
   type RiwayatTransaksiKeseluruhanItem,
@@ -56,6 +62,7 @@ import {
 export function LaporanRiwayatKeseluruhanPage() {
   const [transaksiList, setTransaksiList] = useState<RiwayatTransaksiKeseluruhanItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isForbidden, setIsForbidden] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   // Filters
@@ -80,15 +87,20 @@ export function LaporanRiwayatKeseluruhanPage() {
     const init = async () => {
       try {
         setIsLoading(true)
+        setIsForbidden(false)
         setLoadError(null)
         const list = await laporanApi.getRiwayatTransaksiKeseluruhan(dateFilterParams)
         if (!isMounted) return
         setTransaksiList(list)
       } catch (err: unknown) {
         if (!isMounted) return
-        const msg = err instanceof Error ? err.message : 'Gagal memuat riwayat transaksi dari server'
-        setLoadError(msg)
-        toast.error('Gagal Memuat Riwayat Transaksi', { description: msg })
+        if (isForbiddenError(err)) {
+          setIsForbidden(true)
+        } else {
+          const msg = err instanceof Error ? err.message : 'Gagal memuat riwayat transaksi dari server'
+          setLoadError(msg)
+          toast.error('Gagal Memuat Riwayat Transaksi', { description: msg })
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -476,6 +488,10 @@ export function LaporanRiwayatKeseluruhanPage() {
       </Header>
 
       <Main className="space-y-6">
+          {isForbidden ? (
+            <LaporanForbiddenState reportTitle="Laporan Riwayat Transaksi" />
+          ) : (
+          <>
           {/* Header Action Section */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -791,6 +807,8 @@ export function LaporanRiwayatKeseluruhanPage() {
               </CardContent>
             </Card>
           </div>
+          </>
+          )}
       </Main>
 
       {/* DIALOG MODAL STRUK DIGITAL THERMAL */}

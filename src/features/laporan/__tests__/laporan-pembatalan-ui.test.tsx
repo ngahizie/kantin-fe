@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
+import { toast } from 'sonner'
 import apiClient from '@/lib/api-client'
+import { useRoleStore } from '@/stores/use-role-store'
 import { LaporanPembatalanPage } from '../laporan-pembatalan-page'
 
 vi.mock('@/components/layout/header', () => ({
@@ -102,5 +104,27 @@ describe('LaporanPembatalanPage UI', () => {
 
     await expect.element(screen.getByText('Nadia Safitri')).toBeInTheDocument()
     await expect.element(screen.getByText('Raka Aditya Pratama')).not.toBeInTheDocument()
+  })
+
+  it('menampilkan state Anda tidak berhak melihat laporan ini pada HTTP 403 tanpa memunculkan toast error ganda (#237)', async () => {
+    useRoleStore.setState({ currentRole: 'kepsek' })
+    const toastSpy = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    vi.spyOn(apiClient, 'get').mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { message: 'Peran KEPSEK tidak berhak atas aksi ini' },
+      },
+    })
+
+    const screen = await render(<LaporanPembatalanPage />)
+
+    await expect
+      .element(screen.getByTestId('laporan-forbidden-state'))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Anda tidak berhak melihat laporan ini'))
+      .toBeInTheDocument()
+    await expect.element(screen.getByText(/Kepala Sekolah/)).toBeInTheDocument()
+    expect(toastSpy).not.toHaveBeenCalled()
   })
 })
