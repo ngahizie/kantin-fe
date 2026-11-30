@@ -18,7 +18,10 @@ declare module 'axios' {
 import { toast } from 'sonner'
 
 import { getCookie, removeCookie } from '@/lib/cookies'
-import { API_ACTIVITY_EVENT } from '@/lib/idle-timeout'
+import {
+  API_ACTIVITY_EVENT,
+  isIdleTimeoutErrorMessage,
+} from '@/lib/idle-timeout'
 import {
   extractValidationMessage,
   isTimeoutError,
@@ -26,6 +29,10 @@ import {
   TIMEOUT_ERROR_MESSAGE,
 } from '@/lib/validation-error'
 import { useCartStore } from '@/stores/use-cart-store'
+import {
+  captureSessionHolder,
+  useIdleDialogStore,
+} from '@/stores/use-idle-dialog-store'
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8082'
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
@@ -138,19 +145,27 @@ apiClient.interceptors.response.use(
     )
 
     if (status === 401) {
+      const isOnAuthPage =
+        typeof window !== 'undefined' &&
+        (window.location.pathname.includes('/login') ||
+          window.location.pathname.includes('/sign-in'))
+      const isIdleTimeout = isIdleTimeoutErrorMessage(message)
+
+      if (isIdleTimeout && !isOnAuthPage && !useIdleDialogStore.getState().open) {
+        // Tangkap identitas & peran sebelum kredensial/storage dihapus
+        const { holderName, roleLabel } = captureSessionHolder()
+        useIdleDialogStore.getState().openDialog(holderName, roleLabel)
+      }
+
       // Token expired atau unauthenticated - bersihkan auth & keranjang kasir (issue #143)
       useCartStore.getState().clearCart()
       localStorage.removeItem('kantin_token')
       localStorage.removeItem('kantin_user')
       sessionStorage.removeItem('kantin_token')
       removeCookie('kantin_access_token')
-      // Jika bukan di halaman login dan request tidak silent, redirect
-      if (
-        !isSilent &&
-        typeof window !== 'undefined' &&
-        !window.location.pathname.includes('/login') &&
-        !window.location.pathname.includes('/sign-in')
-      ) {
+
+      // Untuk 401 non-idle (mis. token dicabut / JWT expired), langsung redirect seperti biasa
+      if (!isIdleTimeout && !isSilent && !isOnAuthPage) {
         toast.error('Sesi Anda telah berakhir, silakan login kembali')
         window.location.href = '/sign-in'
       }

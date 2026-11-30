@@ -1,17 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { toast } from 'sonner'
+import { IdleTimeoutDialog } from '@/components/idle-timeout-dialog'
 import { idleRedirect } from '@/lib/idle-timeout'
 import { useAuthStore } from '@/stores/auth-store'
 import { useCartStore } from '@/stores/use-cart-store'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
+import { ROLE_CONFIGS, useRoleStore } from '@/stores/use-role-store'
 import { useIdleTimeout } from './use-idle-timeout'
 
 function IdleHarness() {
   useIdleTimeout()
   return (
-    <div data-testid='export-review-scroll' style={{ overflow: 'auto', height: 100 }}>
-      <div style={{ height: 500 }}>Review Ekspor</div>
-    </div>
+    <>
+      <div data-testid='export-review-scroll' style={{ overflow: 'auto', height: 100 }}>
+        <div style={{ height: 500 }}>Review Ekspor</div>
+      </div>
+      <IdleTimeoutDialog />
+    </>
   )
 }
 
@@ -29,11 +36,27 @@ describe('useIdleTimeout (Issue #236)', () => {
     vi.restoreAllMocks()
 
     assignSpy = vi.spyOn(idleRedirect, 'toSignIn').mockImplementation(() => {})
+    useIdleDialogStore.getState().closeDialog()
 
     const { auth } = useAuthStore.getState()
     auth.setAccessToken(makeValidJwt())
+    useRoleStore.getState().setRole('kasir')
+    useRoleStore.getState().setUserName('Siti Aminah')
     useAuthStore.setState((state) => ({
-      auth: { ...state.auth, idleTimeoutSeconds: 120 },
+      auth: {
+        ...state.auth,
+        idleTimeoutSeconds: 120,
+        user: {
+          userId: 10,
+          username: 'kasir1',
+          nama: 'Siti Aminah',
+          email: 'kasir1@skoolia.id',
+          sekolahId: 1,
+          sekolahNama: 'SMP Skoolia',
+          roles: ['ROLE_PETUGAS_KANTIN'],
+          currentRole: 'kasir',
+        },
+      },
     }))
     useCartStore.getState().addItem({
       id: 1,
@@ -48,15 +71,15 @@ describe('useIdleTimeout (Issue #236)', () => {
   })
 
   afterEach(() => {
+    useIdleDialogStore.getState().closeDialog()
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
-  it('belum logout pada detik ke-119 dan logout + kosongkan keranjang tepat pada detik ke-120', async () => {
+  it('belum logout pada detik ke-119 dan menampilkan pop-up dialog peran kasir pada detik ke-120 lalu redirect setelah konfirmasi', async () => {
     const warningSpy = vi.spyOn(toast, 'warning').mockImplementation(() => '')
-    const infoSpy = vi.spyOn(toast, 'info').mockImplementation(() => '')
 
-    await render(<IdleHarness />)
+    const screen = await render(<IdleHarness />)
 
     await vi.advanceTimersByTimeAsync(119_000)
     expect(useAuthStore.getState().auth.isAuthenticated()).toBe(true)
@@ -70,10 +93,73 @@ describe('useIdleTimeout (Issue #236)', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(useAuthStore.getState().auth.accessToken).toBe('')
     expect(useCartStore.getState().items.length).toBe(0)
-    expect(infoSpy).toHaveBeenCalledWith(
-      'Sesi berakhir karena tidak ada aktivitas. Silakan masuk kembali.'
-    )
+    // Belum redirect sebelum konfirmasi Masuk Kembali
+    expect(assignSpy).not.toHaveBeenCalled()
+
+    const dialog = screen.getByRole('dialog')
+    await expect.element(dialog).toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Sesi Berakhir' }))
+      .toBeInTheDocument()
+    await expect
+      .element(
+        screen.getByText(
+          `Sesi berakhir karena terlalu lama tidak ada aktivitas. Perangkat ini sebelumnya dipegang oleh Siti Aminah sebagai ${ROLE_CONFIGS.kasir.label}. Silakan masuk kembali.`
+        )
+      )
+      .toBeInTheDocument()
+
+    // Tombol fokus dan bisa diaktifkan (Enter/klik)
+    const confirmBtn = screen.getByRole('button', { name: 'Masuk Kembali' })
+    await expect.element(confirmBtn).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
     expect(assignSpy).toHaveBeenCalledTimes(1)
+    expect(useIdleDialogStore.getState().open).toBe(false)
+  })
+
+  it('menampilkan peran bendahara sebelum reset dan mencegah dialog ganda saat timer + 401 terjadi bersamaan', async () => {
+    useRoleStore.getState().setRole('bendahara')
+    useRoleStore.getState().setUserName('Budi Santoso')
+    useAuthStore.setState((state) => ({
+      auth: {
+        ...state.auth,
+        user: {
+          userId: 22,
+          username: 'bendahara1',
+          nama: 'Budi Santoso',
+          email: 'bendahara@skoolia.id',
+          sekolahId: 1,
+          sekolahNama: 'SMP Skoolia',
+          roles: ['ROLE_BENDAHARA'],
+          currentRole: 'bendahara',
+        },
+      },
+    }))
+
+    const screen = await render(<IdleHarness />)
+
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(useIdleDialogStore.getState().roleLabel).toBe(ROLE_CONFIGS.bendahara.label)
+
+    // Simulasikan pemicu kedua (misal dari interceptor 401 bersamaan) — tidak mengubah dialog atau membuat dialog ganda
+    useIdleDialogStore.getState().openDialog('Admin Fallback', ROLE_CONFIGS.admin.label)
+    expect(screen.getByRole('dialog').elements()).toHaveLength(1)
+    await expect
+      .element(
+        screen.getByText(
+          `Sesi berakhir karena terlalu lama tidak ada aktivitas. Perangkat ini sebelumnya dipegang oleh Budi Santoso sebagai ${ROLE_CONFIGS.bendahara.label}. Silakan masuk kembali.`
+        )
+      )
+      .toBeInTheDocument()
+  })
+
+  it('logout manual lewat signOut tidak memunculkan dialog idle', async () => {
+    await render(<IdleHarness />)
+
+    await useAuthStore.getState().auth.signOut()
+    expect(useIdleDialogStore.getState().open).toBe(false)
+    expect(assignSpy).not.toHaveBeenCalled()
   })
 
   it('gerak cursor (pointermove >= 10px) pada detik ke-119 membatalkan logout dan mereset timer penuh', async () => {
@@ -170,6 +256,7 @@ describe('useIdleTimeout (Issue #236)', () => {
     expect(assignSpy).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(assignSpy).toHaveBeenCalledTimes(1)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(assignSpy).not.toHaveBeenCalled()
   })
 })

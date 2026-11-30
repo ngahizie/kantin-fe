@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import {
   API_ACTIVITY_EVENT,
-  idleRedirect,
   shouldCountPointerMove,
   statusIdle,
   type PointerPosition,
 } from '@/lib/idle-timeout'
 import { useAuthStore } from '@/stores/auth-store'
+import {
+  captureSessionHolder,
+  useIdleDialogStore,
+} from '@/stores/use-idle-dialog-store'
 
 /** Jarak minimum dua heartbeat aktivitas ke server. */
 export const HEARTBEAT_THROTTLE_MS = 30_000
@@ -37,6 +40,7 @@ export function useIdleTimeout() {
   const posisiPointerTerakhir = useRef<PointerPosition | null>(null)
 
   const catatAktivitas = useCallback((kirimHeartbeat = true) => {
+    if (useIdleDialogStore.getState().open) return
     const sekarang = Date.now()
     aktivitasTerakhir.current = sekarang
     sudahPeringatan.current = false
@@ -119,9 +123,14 @@ export function useIdleTimeout() {
 
       if (status === 'expired') {
         sudahExpired.current = true
+        if (!useIdleDialogStore.getState().open) {
+          const { holderName, roleLabel } = captureSessionHolder({
+            name: auth.user?.nama || auth.user?.username,
+            role: auth.user?.currentRole,
+          })
+          useIdleDialogStore.getState().openDialog(holderName, roleLabel)
+        }
         auth.reset()
-        toast.info('Sesi berakhir karena tidak ada aktivitas. Silakan masuk kembali.')
-        idleRedirect.toSignIn()
       }
     }, CEK_INTERVAL_MS)
 

@@ -19,6 +19,9 @@ type ConfirmDialogProps = {
   cancelBtnText?: string
   cancelBtnClassName?: string
   confirmBtnClassName?: string
+  confirmBtnRef?: React.Ref<HTMLButtonElement>
+  hideCancel?: boolean
+  role?: 'dialog' | 'alertdialog'
   confirmText?: React.ReactNode
   destructive?: boolean
   isLoading?: boolean
@@ -40,6 +43,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     cancelBtnText,
     cancelBtnClassName,
     confirmBtnClassName,
+    confirmBtnRef,
+    hideCancel = false,
+    role,
     destructive,
     isLoading,
     disabled = false,
@@ -51,6 +57,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <AlertDialog {...actions}>
       <AlertDialogContent
+        role={role}
         className={cn(className && className)}
         onOpenAutoFocus={onOpenAutoFocus ?? ((e) => e.preventDefault())}
       >
@@ -62,10 +69,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter>
-          <AlertDialogCancel className={cancelBtnClassName} disabled={isLoading}>
-            {cancelBtnText ?? 'Batal'}
-          </AlertDialogCancel>
+          {!hideCancel && (
+            <AlertDialogCancel className={cancelBtnClassName} disabled={isLoading}>
+              {cancelBtnText ?? 'Batal'}
+            </AlertDialogCancel>
+          )}
           <Button
+            ref={confirmBtnRef}
             type={form ? 'submit' : 'button'}
             form={form}
             onClick={handleConfirm}

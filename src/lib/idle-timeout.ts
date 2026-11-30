@@ -56,3 +56,15 @@ export function shouldCountPointerMove(
   const jarak = Math.hypot(next.x - prev.x, next.y - prev.y)
   return jarak >= thresholdPx
 }
+
+/**
+ * Deteksi apakah pesan error 401 dari backend berasal dari berakhirnya sesi karena idle.
+ */
+export function isIdleTimeoutErrorMessage(message: unknown): boolean {
+  if (typeof message !== 'string') return false
+  const normalized = message.toLowerCase()
+  return (
+    normalized.includes('sesi berakhir karena tidak ada aktivitas') ||
+    (normalized.includes('sesi berakhir') && normalized.includes('tidak ada aktivitas'))
+  )
+}

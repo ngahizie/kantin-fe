@@ -15,6 +15,8 @@ vi.mock('sonner', () => ({
 
 import apiClient from './api-client'
 import { SERVICE_UNAVAILABLE_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './validation-error'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
+import { ROLE_CONFIGS, useRoleStore } from '@/stores/use-role-store'
 
 function invokeResponseErrorInterceptor(error: AxiosError): Promise<never> {
   const handlers = (
@@ -33,9 +35,11 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
   beforeEach(() => {
     toastMocks.error.mockClear()
     toastMocks.warning.mockClear()
+    useIdleDialogStore.getState().closeDialog()
   })
 
   afterEach(() => {
+    useIdleDialogStore.getState().closeDialog()
     vi.unstubAllEnvs()
   })
 
@@ -115,5 +119,37 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
 
     await expect(invokeResponseErrorInterceptor(timeoutErr)).rejects.toBe(timeoutErr)
     expect(toastMocks.warning).toHaveBeenCalledWith(TIMEOUT_ERROR_MESSAGE)
+  })
+
+  it('membuka dialog idle (bukan redirect langsung) saat 401 idle dari server meski request silent, dan mengabaikan 401 non-idle', async () => {
+    useRoleStore.getState().setRole('tu')
+    useRoleStore.getState().setUserName('Rina TU')
+
+    const idle401 = new AxiosError('Unauthorized')
+    idle401.config = { silent: true } as unknown as InternalAxiosRequestConfig
+    idle401.response = {
+      status: 401,
+      data: {
+        message: 'Sesi berakhir karena tidak ada aktivitas selama 120 detik',
+      },
+    } as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(idle401)).rejects.toBe(idle401)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(useIdleDialogStore.getState().holderName).toBe('Rina TU')
+    expect(useIdleDialogStore.getState().roleLabel).toBe(ROLE_CONFIGS.tu.label)
+    expect(toastMocks.error).not.toHaveBeenCalled()
+
+    // Negatif: 401 non-idle ("Token telah dicabut") tidak memicu dialog idle
+    useIdleDialogStore.getState().closeDialog()
+    const revoked401 = new AxiosError('Unauthorized')
+    revoked401.config = { silent: true } as unknown as InternalAxiosRequestConfig
+    revoked401.response = {
+      status: 401,
+      data: { message: 'Token telah dicabut' },
+    } as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(revoked401)).rejects.toBe(revoked401)
+    expect(useIdleDialogStore.getState().open).toBe(false)
   })
 })
