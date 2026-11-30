@@ -45,7 +45,6 @@ import { Main } from '@/components/layout/main'
 import { formatRupiah, formatDateTime, formatTime, formatTimeWithZone } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { sanitizeCsvCell, downloadCsvBlob } from '@/lib/csv-sanitizer'
 import {
   LaporanDateFilter,
   getDefaultDateFilter,
@@ -325,56 +324,6 @@ export function SetoranKasPage() {
     return filteredList.filter((i) => isSetoranConfirmed(i.status)).length
   }, [filteredList])
 
-  // Export to CSV
-  const handleExportCSV = () => {
-    if (filteredList.length === 0) {
-      toast.warning('Tidak ada data untuk diekspor')
-      return
-    }
-    const headers = [
-      'ID Setoran',
-      'Tanggal',
-      'Petugas TU',
-      'NIP',
-      'Jumlah Transaksi',
-      'Topup Siswa (Rp)',
-      'Total Sistem (Rp)',
-      'Uang Fisik (Rp)',
-      'Selisih (Rp)',
-      'Status',
-      'Catatan / Berita Acara',
-      'Bendahara',
-      'Waktu Konfirmasi',
-    ]
-
-    const headerRow = headers.map(sanitizeCsvCell).join(',')
-    const dataRows = filteredList.map((item) =>
-      [
-        sanitizeCsvCell(item.id),
-        sanitizeCsvCell(item.tanggal),
-        sanitizeCsvCell(item.petugas_nama),
-        sanitizeCsvCell(item.petugas_nip || '-'),
-        sanitizeCsvCell(item.total_transaksi),
-        sanitizeCsvCell(item.total_topup_siswa),
-        sanitizeCsvCell(item.total_sistem),
-        sanitizeCsvCell(item.uang_fisik !== null ? item.uang_fisik : '-'),
-        sanitizeCsvCell(item.selisih !== null ? item.selisih : '-'),
-        sanitizeCsvCell(item.status),
-        sanitizeCsvCell(item.catatan || '-'),
-        sanitizeCsvCell(item.bendahara_nama || '-'),
-        sanitizeCsvCell(item.konfirmasi_pada || '-'),
-      ].join(',')
-    )
-
-    const csvContent = [headerRow, ...dataRows].join('\r\n')
-
-    const fileSlug =
-      dateFilterParams.tanggal ||
-      `${dateFilterParams.dari?.slice(0, 10) || 'awal'}_sd_${dateFilterParams.sampai?.slice(0, 10) || 'akhir'}`
-    downloadCsvBlob(`Rekap_Setoran_Kas_TU_${fileSlug}.csv`, csvContent)
-    toast.success('Laporan rekapitulasi setoran kas berhasil diekspor ke CSV')
-  }
-
   const handleExportExcel = async () => {
     if (filteredList.length === 0) {
       toast.warning('Tidak ada data untuk diekspor')
@@ -604,7 +553,6 @@ export function SetoranKasPage() {
         >
           <ExportButton
             onExportExcel={auth.hasRole(['tu', 'bendahara']) ? handleExportExcel : undefined}
-            onExportCsv={!auth.hasRole(['tu', 'bendahara']) ? handleExportCSV : undefined}
             onExportPdf={handleExportPdf}
             disabled={filteredList.length === 0}
             className='h-8 text-xs'

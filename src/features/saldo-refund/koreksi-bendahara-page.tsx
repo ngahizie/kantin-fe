@@ -49,7 +49,6 @@ import { Main } from '@/components/layout/main'
 import { ExportButton } from '@/components/export-button'
 import { formatDateTime, formatRupiah } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
-import { sanitizeCsvCell, downloadCsvBlob } from '@/lib/csv-sanitizer'
 import { type KartuSiswaMock } from '@/types/kantin'
 import { KoreksiMutasiModal } from './koreksi-mutasi-modal'
 import {
@@ -334,55 +333,6 @@ export function KoreksiBendaharaPage() {
     return transaksiList.filter((t) => t.status === 'DIKOREKSI').length
   }, [transaksiList])
 
-  // Export CSV
-  const handleExportCSV = () => {
-    if (filteredKoreksi.length === 0) {
-      toast.warning('Tidak ada data mutasi koreksi untuk diekspor')
-      return
-    }
-
-    const headers = [
-      'No. Berita Acara',
-      'Waktu Pencatatan',
-      'Nama Siswa',
-      'Info / NIS',
-      'Jenis Masalah',
-      'Jenis Perubahan Saldo',
-      'Nominal (Rp)',
-      'Saldo Sebelum (Rp)',
-      'Saldo Setelah (Rp)',
-      'Alasan Penyesuaian',
-      'Bendahara Penyetuju',
-      'ID Transaksi Terkait',
-    ]
-
-    const rows = filteredKoreksi.map((k) => [
-      sanitizeCsvCell(k.referensi_id),
-      sanitizeCsvCell(k.waktu),
-      sanitizeCsvCell(k.siswa_nama),
-      sanitizeCsvCell(k.siswa_info),
-      sanitizeCsvCell(k.jenis_koreksi),
-      sanitizeCsvCell(k.arah),
-      sanitizeCsvCell(k.nominal),
-      sanitizeCsvCell(k.saldo_sebelum),
-      sanitizeCsvCell(k.saldo_setelah),
-      sanitizeCsvCell(k.alasan),
-      sanitizeCsvCell(k.bendahara_nama),
-      sanitizeCsvCell(k.transaksi_terkait_id || '-'),
-    ])
-
-    const csvContent = [
-      headers.map(sanitizeCsvCell).join(','),
-      ...rows.map((e) => e.join(',')),
-    ].join('\r\n')
-
-    downloadCsvBlob(
-      `Catatan_Penyesuaian_Saldo_Bendahara_${new Date().toISOString().slice(0, 10)}.csv`,
-      csvContent
-    )
-    toast.success('Catatan penyesuaian saldo berhasil diekspor ke CSV')
-  }
-
   const handleExportPdf = () => {
     if (filteredKoreksi.length === 0) {
       toast.warning('Tidak ada data mutasi koreksi untuk diekspor')
@@ -461,7 +411,6 @@ export function KoreksiBendaharaPage() {
           </div>
           <div className='flex items-center gap-2'>
             <ExportButton
-              onExportCsv={handleExportCSV}
               onExportPdf={handleExportPdf}
               disabled={filteredKoreksi.length === 0}
               data-testid='btn-koreksi-export'

@@ -135,11 +135,11 @@ describe('Security Hardening Kartu Stok (OWASP & NIST)', () => {
       clearStokAuditLogs()
     })
 
-    it('mencatat audit event saat ekspor CSV dan PDF', async () => {
+    it('mencatat audit event saat ekspor Excel dan PDF', async () => {
       const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: { success: true } })
 
       await logStokAuditEvent({
-        action: 'STOK_EXPORT_CSV',
+        action: 'STOK_EXPORT_EXCEL',
         menuId: 5,
         detail: { totalBaris: 25 },
       })
@@ -152,7 +152,7 @@ describe('Security Hardening Kartu Stok (OWASP & NIST)', () => {
 
       const logs = getStokAuditLogs()
       expect(logs).toHaveLength(2)
-      expect(logs[0].action).toBe('STOK_EXPORT_CSV')
+      expect(logs[0].action).toBe('STOK_EXPORT_EXCEL')
       expect(logs[0].menuId).toBe(5)
       expect(logs[0].timestamp).toBeDefined()
       expect(logs[1].action).toBe('STOK_EXPORT_PDF')
@@ -165,7 +165,7 @@ describe('Security Hardening Kartu Stok (OWASP & NIST)', () => {
 
       for (let i = 1; i <= 60; i++) {
         await logStokAuditEvent({
-          action: 'STOK_EXPORT_CSV',
+          action: 'STOK_EXPORT_EXCEL',
           menuId: i,
           detail: { index: i },
         })

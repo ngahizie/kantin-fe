@@ -32,34 +32,10 @@ describe('ExportButton', () => {
       .not.toBeInTheDocument()
   })
 
-  it('menampilkan opsi Berkas CSV dan Dokumen PDF saat menggunakan onExportCsv dan onExportPdf', async () => {
-    const onExportCsv = vi.fn()
-    const onExportPdf = vi.fn()
-
-    const { getByRole, getByTestId, getByText } = await render(
-      <ExportButton onExportCsv={onExportCsv} onExportPdf={onExportPdf} />
-    )
-
-    await userEvent.click(getByRole('button', { name: /Ekspor/i }))
-
-    await expect.element(getByText('Berkas CSV')).toBeInTheDocument()
-    await expect.element(getByText('.csv')).toBeInTheDocument()
-    await expect.element(getByText('Dokumen PDF')).toBeInTheDocument()
-    await expect.element(getByText('.pdf')).toBeInTheDocument()
-
-    await userEvent.click(getByTestId('btn-export-csv-option'))
-    expect(onExportCsv).toHaveBeenCalledOnce()
-    expect(onExportPdf).not.toHaveBeenCalled()
-
-    await userEvent.click(getByRole('button', { name: /Ekspor/i }))
-    await userEvent.click(getByTestId('btn-export-pdf-option'))
-    expect(onExportPdf).toHaveBeenCalledOnce()
-  })
-
   it('menonaktifkan tombol saat disabled, isLoading, atau tidak ada handler ekspor', async () => {
     const { getByTestId, rerender } = await render(
       <ExportButton
-        onExportCsv={vi.fn()}
+        onExportExcel={vi.fn()}
         onExportPdf={vi.fn()}
         disabled
         data-testid='btn-test-export'
@@ -70,7 +46,7 @@ describe('ExportButton', () => {
 
     await rerender(
       <ExportButton
-        onExportCsv={vi.fn()}
+        onExportExcel={vi.fn()}
         onExportPdf={vi.fn()}
         isLoading
         data-testid='btn-test-export'
@@ -83,11 +59,11 @@ describe('ExportButton', () => {
   })
 
   it('dapat membuka menu lewat hover atau klik dan menutup saat Escape ditekan tanpa memanggil handler', async () => {
-    const onExportCsv = vi.fn()
+    const onExportExcel = vi.fn()
     const onExportPdf = vi.fn()
 
     const { getByRole, getByText } = await render(
-      <ExportButton onExportCsv={onExportCsv} onExportPdf={onExportPdf} />
+      <ExportButton onExportExcel={onExportExcel} onExportPdf={onExportPdf} />
     )
 
     const trigger = getByRole('button', { name: /Ekspor/i })
@@ -95,7 +71,7 @@ describe('ExportButton', () => {
     await expect.element(getByText('Pilih Format Ekspor')).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')
-    expect(onExportCsv).not.toHaveBeenCalled()
+    expect(onExportExcel).not.toHaveBeenCalled()
     expect(onExportPdf).not.toHaveBeenCalled()
     await expect.element(getByText('Pilih Format Ekspor')).not.toBeInTheDocument()
   })
