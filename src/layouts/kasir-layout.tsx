@@ -14,8 +14,10 @@ import { useRoleStore } from '@/stores/use-role-store'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { ThemeSwitch } from '@/components/theme-switch'
 import useDialogState from '@/hooks/use-dialog-state'
+import { useIdleTimeout } from '@/hooks/use-idle-timeout'
 
 export function KasirLayout() {
+  useIdleTimeout()
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [signOutOpen, setSignOutOpen] = useDialogState()
