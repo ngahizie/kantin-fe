@@ -1,4 +1,5 @@
 import apiClient from '@/lib/api-client'
+import { formatTimeString } from '@/lib/formatters'
 import type { ApiResponse } from '@/lib/api-types'
 import type {
   AktivasiModulStatus,
@@ -52,7 +53,7 @@ function mapPengaturanFromBackend(dto: PengaturanBackendDto): PengaturanKantin {
   return {
     sekolahId: dto.sekolahId ?? 1,
     namaKantin: dto.namaKantin || 'Kantin Sehat SKOOLIA',
-    jamTutupOtomatis: dto.jamTutupOtomatis || '23:59:00',
+    jamTutupOtomatis: formatTimeString(dto.jamTutupOtomatis, '23:59'),
     konfirmasiManual: Boolean(dto.konfirmasiManual),
     durasiFotoDetik: dto.durasiFotoDetik ?? 3,
     minTopup: dto.minTopup ?? 5000,
