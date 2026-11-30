@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth-store'
 import { useRoleStore } from '@/stores/use-role-store'
 import { SignOutDialog } from '@/components/sign-out-dialog'
+import { IdleTimeoutDialog } from '@/components/idle-timeout-dialog'
 import { ThemeSwitch } from '@/components/theme-switch'
 import useDialogState from '@/hooks/use-dialog-state'
 import { useIdleTimeout } from '@/hooks/use-idle-timeout'
@@ -151,6 +152,9 @@ export function KasirLayout() {
         cancelBtnClassName='rounded-lg'
         confirmBtnClassName='rounded-lg bg-destructive text-white hover:bg-destructive/90'
       />
+
+      {/* Dialog Sesi Berakhir Karena Idle */}
+      <IdleTimeoutDialog />
     </div>
   )
 }
