@@ -221,6 +221,25 @@ describe('useAuthStore', () => {
     getSpy.mockRestore()
   })
 
+  it('verifySession menyimpan batas idle dari backend', async () => {
+    const useAuthStore = await importAuthStore()
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      status: 200,
+      data: {
+        code: 200,
+        data: { userId: '1', peran: 'PETUGAS', idleTimeoutSeconds: 300 },
+      },
+    })
+    const expFuture = Math.floor(Date.now() / 1000) + 3600
+    const validJwt = `header.${btoa(JSON.stringify({ exp: expFuture }))}.sig`
+    useAuthStore.getState().auth.setAccessToken(validJwt)
+
+    const isValid = await useAuthStore.getState().auth.verifySession()
+
+    expect(isValid).toBe(true)
+    expect(useAuthStore.getState().auth.idleTimeoutSeconds).toBe(300)
+    getSpy.mockRestore()
+  })
   it('verifySession mengembalikan false dan mereset auth saat token dicabut di server (401) (#219)', async () => {
     const useAuthStore = await importAuthStore()
     const error401 = {
