@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
 import { KartuStokPage } from '../kartu-stok-page'
 import { stokApi } from '../api/stok-api'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
@@ -113,5 +114,47 @@ describe('KartuStokPage — Tampilan Total Masuk & Total Keluar tanpa +/-', () =
     expect(rows[1]?.children[3]?.textContent?.trim()).toBe('Nasi Goreng Spesial')
     expect(rows[1]?.children[5]?.textContent?.trim()).toBe('-')
     expect(rows[1]?.children[6]?.textContent?.trim()).toBe('35')
+  })
+
+  it('membatasi tinggi dropdown filter menu maksimal 5 item dan bisa di-scroll (Issue #232)', async () => {
+    const manyMenus = Array.from({ length: 8 }, (_, idx) => ({
+      id: idx + 1,
+      nama: `Menu Uji ${idx + 1}`,
+      kategoriId: 1,
+      hargaJual: 10000,
+      stokBerjalan: 10,
+      stokMinimum: 2,
+      satuan: 'Porsi',
+      aktif: true,
+    })) as unknown as MenuItem[]
+
+    vi.spyOn(katalogApi, 'getMenuList').mockResolvedValueOnce(manyMenus)
+    vi.spyOn(stokApi, 'getStokMenu').mockResolvedValueOnce({
+      menuId: 1,
+      stok: 10,
+      stokMinimum: 2,
+      hpp: 7000,
+      nilaiPersediaan: 70000,
+      menipis: false,
+    })
+    vi.spyOn(laporanApi, 'getKartuStok').mockResolvedValueOnce({
+      menuId: 1,
+      namaMenu: 'Menu Uji 1',
+      satuan: 'Porsi',
+      stokSekarang: 10,
+      mutasi: [],
+    })
+
+    const screen = await render(<KartuStokPage />)
+    const trigger = screen.getByLabelText('Filter menu kartu stok')
+    await userEvent.click(trigger)
+
+    const listbox = page.getByRole('listbox')
+    await expect.element(listbox).toBeInTheDocument()
+
+    const listboxEl = listbox.element() as HTMLElement
+    expect(listboxEl.className).toContain('max-h-[180px]')
+    expect(listboxEl.className).toContain('overflow-y-auto')
+    await expect.element(page.getByRole('option', { name: 'Menu Uji 8' })).toBeInTheDocument()
   })
 })
