@@ -1,4 +1,12 @@
 /**
+ * Membuat ID referensi transaksi stok yang unik & aman (maks. 60 karakter).
+ */
+export function generateReferensiId(prefix: string): string {
+  const ts = Date.now()
+  return `${prefix}-${ts}`.slice(0, 60)
+}
+
+/**
  * Memvalidasi dan mengekstrak menuId positif yang aman dari input tidak terpercaya (OWASP A05 / NIST PR.DS-01).
  * Menolak string non-angka, NaN, Infinity, angka desimal, atau angka <= 0.
  */

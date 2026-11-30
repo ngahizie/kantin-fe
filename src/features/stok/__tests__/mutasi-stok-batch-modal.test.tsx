@@ -1,0 +1,226 @@
+import type { ReactNode } from 'react'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
+import { useAuthStore } from '@/stores/auth-store'
+import { beepAudioEngine } from '@/hooks/use-beep-audio'
+import type { MenuItem } from '@/features/katalog/types'
+import { katalogApi } from '@/features/katalog/api/katalog-api'
+import { stokApi } from '../api/stok-api'
+import { MutasiStokBatchModal } from '../components/mutasi-stok-batch-modal'
+import { InventarisPage } from '../inventaris-page'
+
+const mockNavigate = vi.hoisted(() => vi.fn())
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+  useNavigate: () => mockNavigate,
+}))
+
+vi.mock('@/components/layout/header', () => ({
+  Header: ({ children }: { children: ReactNode }) => <header>{children}</header>,
+}))
+
+vi.mock('@/components/layout/main', () => ({
+  Main: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}))
+
+vi.mock('@/components/layout/header-actions', () => ({
+  HeaderBreadcrumb: ({ title }: { title: string }) => <div>{title}</div>,
+  HeaderActions: () => <div>Actions</div>,
+}))
+
+const sampleMenus: MenuItem[] = [
+  {
+    id: 11,
+    kategoriId: 1,
+    nama: 'Air Mineral 600ml',
+    kodeBarcode: '8991002003004',
+    hargaJual: 4000,
+    satuan: 'BOTOL',
+    stokMinimum: 5,
+    stokBerjalan: 12,
+    aktif: true,
+  },
+  {
+    id: 12,
+    kategoriId: 1,
+    nama: 'Roti Nonaktif',
+    kodeBarcode: '8990001119999',
+    hargaJual: 6000,
+    satuan: 'PCS',
+    stokMinimum: 2,
+    stokBerjalan: 3,
+    aktif: false,
+  },
+]
+
+describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockNavigate.mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('menambah barang & qty ke daftar batch barang masuk lewat scan barcode + Enter lalu memanggil catatBarangMasukBatch', async () => {
+    const batchSpy = vi.spyOn(stokApi, 'catatBarangMasukBatch').mockResolvedValue([])
+    const successSpy = vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(beepAudioEngine, 'playError').mockImplementation(() => {})
+    const onSuccess = vi.fn()
+
+    await render(
+      <MutasiStokBatchModal
+        open
+        onOpenChange={() => {}}
+        menus={sampleMenus}
+        onSuccess={onSuccess}
+      />
+    )
+
+    const scanInput = page.getByTestId('input-batch-barcode-scan')
+
+    // Scan barcode valid pertama
+    await userEvent.fill(scanInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(page.getByText('Air Mineral 600ml', { exact: true }))
+      .toBeInTheDocument()
+    expect(successSpy).toHaveBeenCalledTimes(1)
+
+    // Scan ulang barcode yang sama -> qty naik jadi 2
+    await userEvent.fill(scanInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+    expect(
+      (page.getByLabelText('Qty Air Mineral 600ml').element() as HTMLInputElement).value
+    ).toBe('2')
+
+    // Ubah harga beli satuan
+    await userEvent.fill(page.getByLabelText('Harga beli Air Mineral 600ml'), '2500')
+
+    // Scan barcode nonaktif & tidak dikenal -> ditolak & playError dipanggil
+    await userEvent.fill(scanInput, '8990001119999')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(scanInput, '00000000')
+    await userEvent.keyboard('{Enter}')
+    expect(errorSpy).toHaveBeenCalledTimes(2)
+
+    await userEvent.click(page.getByTestId('btn-batch-submit'))
+
+    await vi.waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(batchSpy).toHaveBeenCalledWith(
+      [{ menuId: 11, qty: 2, hargaBeliPerUnit: 2500 }],
+      expect.stringMatching(/^BM-/)
+    )
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+  })
+
+  it('mendukung mode Stok Opname batch dengan payload sesuaikanOpnameBatch', async () => {
+    const opnameBatchSpy = vi.spyOn(stokApi, 'sesuaikanOpnameBatch').mockResolvedValue({
+      referensiId: 'OPN-TEST',
+      jumlahBerubah: 1,
+      jumlahTanpaSelisih: 0,
+      items: [],
+    })
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+
+    await render(
+      <MutasiStokBatchModal open onOpenChange={() => {}} menus={sampleMenus} />
+    )
+
+    await userEvent.click(page.getByRole('button', { name: 'Stok Opname' }))
+    const scanInput = page.getByTestId('input-batch-barcode-scan')
+    await userEvent.fill(scanInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+
+    await userEvent.fill(page.getByLabelText('Qty fisik Air Mineral 600ml'), '20')
+    await userEvent.fill(
+      page.getByLabelText('Alasan Air Mineral 600ml'),
+      'Cek fisik pagi hari'
+    )
+
+    await userEvent.click(page.getByTestId('btn-batch-submit'))
+
+    await vi.waitFor(() => {
+      expect(opnameBatchSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(opnameBatchSpy).toHaveBeenCalledWith({
+      referensiId: expect.stringMatching(/^OPN-/),
+      items: [
+        {
+          menuId: 11,
+          qtyFisik: 20,
+          alasan: 'Cek fisik pagi hari',
+          rusak: false,
+        },
+      ],
+    })
+  })
+
+  it('InventarisPage menampilkan tombol Mutasi Stok Batch & navigasi Enter barcode hanya untuk pengelola', async () => {
+    useAuthStore.getState().auth.setUser({
+      userId: 1,
+      nama: 'Pengelola Kantin',
+      email: 'pengelola@kantin.id',
+      sekolahId: 1,
+      sekolahNama: 'SMA 1',
+      roles: ['pengelola'],
+      currentRole: 'pengelola',
+    })
+
+    vi.spyOn(stokApi, 'getInventaris').mockResolvedValue([
+      {
+        menuId: 11,
+        nama: 'Air Mineral 600ml',
+        namaMenu: 'Air Mineral 600ml',
+        kodeBarcode: '8991002003004',
+        kategoriId: 1,
+        stok: 12,
+        stokBerjalan: 12,
+        stokMinimum: 5,
+        menipis: false,
+        hpp: 2500,
+        nilaiPersediaan: 30000,
+      },
+    ])
+    vi.spyOn(katalogApi, 'getKategoriList').mockResolvedValue([{ id: 1, nama: 'Minuman' }])
+    vi.spyOn(katalogApi, 'getMenuList').mockResolvedValue(sampleMenus)
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+
+    const screen = await render(<InventarisPage />)
+    await expect
+      .element(screen.getByTestId('btn-inventaris-batch-scan'))
+      .toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholder('Cari nama menu / scan barcode...')
+    await userEvent.fill(searchInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/menu',
+      search: { editMenuId: 11, aksi: 'MASUK' },
+    })
+
+    // Peran bendahara tidak boleh melihat tombol Mutasi Stok Batch
+    useAuthStore.getState().auth.setUser({
+      userId: 2,
+      nama: 'Bendahara',
+      email: 'bendahara@kantin.id',
+      sekolahId: 1,
+      sekolahNama: 'SMA 1',
+      roles: ['bendahara'],
+      currentRole: 'bendahara',
+    })
+    await expect
+      .element(screen.getByTestId('btn-inventaris-batch-scan'))
+      .not.toBeInTheDocument()
+  })
+})

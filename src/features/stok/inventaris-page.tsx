@@ -10,11 +10,14 @@ import {
   XCircle,
   Loader2,
   Barcode,
+  ScanBarcode,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { useAuthStore } from '@/stores/auth-store'
+import { beepAudioEngine } from '@/hooks/use-beep-audio'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,22 +37,27 @@ import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
+import { findMenuByBarcodeExact } from '@/features/katalog/menu-utils'
 import type { KategoriItem, MenuItem } from '@/features/katalog/types'
 import { stokApi } from './api/stok-api'
+import { MutasiStokBatchModal } from './components/mutasi-stok-batch-modal'
 import type { InventarisItem } from './types'
 
 export function InventarisPage() {
+  const navigate = useNavigate()
+  const isPengelola = useAuthStore((state) => state.auth.hasRole(['pengelola']))
   const [inventarisList, setInventarisList] = useState<InventarisItem[]>([])
   const [kategoriList, setKategoriList] = useState<KategoriItem[]>([])
   const [menuList, setMenuList] = useState<MenuItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false)
+  const [refreshToken, setRefreshToken] = useState(0)
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedKategoriId, setSelectedKategoriId] = useState<string>('ALL')
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'AMAN' | 'MENIPIS' | 'HABIS'>('ALL')
   const [sortBy, setSortBy] = useState<'NILAI_DESC' | 'NILAI_ASC' | 'STOK_ASC' | 'STOK_DESC' | 'NAMA_ASC'>('NILAI_DESC')
-
 
   useEffect(() => {
     let isMounted = true
@@ -77,7 +85,7 @@ export function InventarisPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [refreshToken])
 
   // Create Kategori Lookup Map
   const kategoriMap = useMemo(() => {
@@ -308,6 +316,19 @@ export function InventarisPage() {
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2.5'>
+            {isPengelola && (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => setIsBatchModalOpen(true)}
+                data-testid='btn-inventaris-batch-scan'
+                className='gap-1.5 font-semibold'
+              >
+                <ScanBarcode className='size-4 text-primary' />
+                <span>Mutasi Stok (Scan Barcode)</span>
+              </Button>
+            )}
             <ExportButton
               onExportExcel={handleExportExcel}
               onExportPdf={handleExportPdf}
@@ -434,11 +455,32 @@ export function InventarisPage() {
 
         {/* Filters & Search Toolbar */}
         <TableToolbar
-          searchPlaceholder='Cari nama menu / kode barcode...'
+          searchPlaceholder='Cari nama menu / scan barcode...'
           searchValue={searchQuery}
           onSearchChange={(val) => {
             setSearchQuery(val)
             setCurrentPage(1)
+          }}
+          onSearchKeyDown={(e) => {
+            if (!isPengelola || e.key !== 'Enter' || !searchQuery.trim()) return
+            e.preventDefault()
+            const lookup = findMenuByBarcodeExact(menuList, searchQuery)
+            if (lookup.status === 'found') {
+              beepAudioEngine.playSuccess()
+              setSearchQuery('')
+              void navigate({
+                to: '/menu',
+                search: { editMenuId: lookup.menu.id, aksi: 'MASUK' },
+              })
+              return
+            }
+            beepAudioEngine.playError()
+            if (lookup.status === 'inactive') {
+              toast.error(`Menu "${lookup.menu.nama}" berstatus nonaktif.`)
+            } else if (lookup.status === 'not_found') {
+              toast.error(`Barcode "${lookup.code}" tidak ditemukan di inventaris.`)
+            }
+            setSearchQuery('')
           }}
           filters={[
             {
@@ -729,6 +771,17 @@ export function InventarisPage() {
           </CardContent>
         </Card>
       </Main>
+
+      {isPengelola && (
+        <MutasiStokBatchModal
+          open={isBatchModalOpen}
+          onOpenChange={setIsBatchModalOpen}
+          menus={menuList}
+          onSuccess={() => {
+            setRefreshToken((t) => t + 1)
+          }}
+        />
+      )}
     </>
   )
 }

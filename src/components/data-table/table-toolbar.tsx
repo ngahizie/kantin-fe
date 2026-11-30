@@ -29,6 +29,8 @@ type TableToolbarProps = {
   searchPlaceholder?: string
   searchValue?: string
   onSearchChange?: (value: string) => void
+  onSearchKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  searchInputProps?: React.InputHTMLAttributes<HTMLInputElement>
   searchClassName?: string
   filters?: TableToolbarFilter[]
   isFiltered?: boolean
@@ -42,6 +44,8 @@ export function TableToolbar({
   searchPlaceholder = 'Cari...',
   searchValue,
   onSearchChange,
+  onSearchKeyDown,
+  searchInputProps,
   searchClassName,
   filters = [],
   isFiltered,
@@ -65,9 +69,15 @@ export function TableToolbar({
               placeholder={searchPlaceholder}
               value={searchValue ?? ''}
               onChange={(e) => onSearchChange(e.target.value)}
+              onKeyDown={(e) => {
+                searchInputProps?.onKeyDown?.(e)
+                onSearchKeyDown?.(e)
+              }}
+              {...searchInputProps}
               className={cn(
                 'h-8 w-[180px] sm:w-[220px] lg:w-[280px] pl-8.5 text-xs',
-                searchClassName
+                searchClassName,
+                searchInputProps?.className
               )}
             />
           </div>
