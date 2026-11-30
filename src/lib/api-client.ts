@@ -18,6 +18,7 @@ declare module 'axios' {
 import { toast } from 'sonner'
 
 import { getCookie, removeCookie } from '@/lib/cookies'
+import { API_ACTIVITY_EVENT } from '@/lib/idle-timeout'
 import {
   extractValidationMessage,
   isTimeoutError,
@@ -92,6 +93,11 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    const isSilentHeartbeat =
+      Boolean(config.silent) && Boolean(config.url?.includes('/auth/me'))
+    if (!isSilentHeartbeat && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(API_ACTIVITY_EVENT))
+    }
     return config
   },
   (error) => Promise.reject(error)
@@ -100,7 +106,15 @@ apiClient.interceptors.request.use(
 
 // Response Interceptor: Tangani error umum (401, 403, 500) dan validasi (400)
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const cfg = response.config as { silent?: boolean; url?: string } | undefined
+    const isSilentHeartbeat =
+      Boolean(cfg?.silent) && Boolean(cfg?.url?.includes('/auth/me'))
+    if (!isSilentHeartbeat && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(API_ACTIVITY_EVENT))
+    }
+    return response
+  },
   (error: AxiosError<{ message?: string; status?: string; validation?: unknown; title?: string }>) => {
     const status = error.response?.status
     const isBlobResponse =

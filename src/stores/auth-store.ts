@@ -3,6 +3,7 @@ import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import apiClient from '@/lib/api-client'
+import { DEFAULT_IDLE_TIMEOUT_SECONDS } from '@/lib/idle-timeout'
 
 const ACCESS_TOKEN_COOKIE = 'kantin_access_token'
 const ACCESS_TOKEN_STORAGE = 'kantin_token'
@@ -24,6 +25,8 @@ interface AuthState {
   auth: {
     user: AuthUser | null
     accessToken: string
+    /** Batas idle auto-logout dari backend (detik). */
+    idleTimeoutSeconds: number
     setUser: (user: AuthUser | null) => void
     setAccessToken: (accessToken: string) => void
     resetAccessToken: () => void
@@ -73,6 +76,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
     auth: {
       user: initialUser,
       accessToken: initialToken,
+      idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
 
       setUser: (user) => {
         if (user) {
@@ -165,6 +169,14 @@ export const useAuthStore = create<AuthState>()((set, get) => {
           })
 
           if (res.status === 200) {
+            const konteks = (res.data as { data?: { idleTimeoutSeconds?: number } })?.data
+            const detik = Number(konteks?.idleTimeoutSeconds)
+            if (Number.isFinite(detik) && detik > 0) {
+              set((state) => ({
+                ...state,
+                auth: { ...state.auth, idleTimeoutSeconds: detik },
+              }))
+            }
             return true
           }
           return false

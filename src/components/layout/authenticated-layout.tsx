@@ -6,12 +6,14 @@ import { SearchProvider } from '@/context/search-provider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Sidebar } from '@/components/shared/sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
+import { useIdleTimeout } from '@/hooks/use-idle-timeout'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
+  useIdleTimeout()
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
     <SearchProvider>

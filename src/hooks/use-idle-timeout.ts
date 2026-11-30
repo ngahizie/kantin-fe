@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { toast } from 'sonner'
+import {
+  API_ACTIVITY_EVENT,
+  idleRedirect,
+  shouldCountPointerMove,
+  statusIdle,
+  type PointerPosition,
+} from '@/lib/idle-timeout'
+import { useAuthStore } from '@/stores/auth-store'
+
+/** Jarak minimum dua heartbeat aktivitas ke server. */
+export const HEARTBEAT_THROTTLE_MS = 30_000
+/** Tiap berapa ms status idle dihitung (1 detik untuk presisi batas). */
+export const CEK_INTERVAL_MS = 1_000
+
+/** Event window yang langsung dihitung sebagai aktivitas pengguna. */
+const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
+  'pointerdown',
+  'keydown',
+  'touchstart',
+  'wheel',
+]
+
+/**
+ * Auto-logout idle untuk semua peran.
+ *
+ * Aktivitas apa pun (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
+ * perubahan visibilitas tab, dan request API berjalan) memperbarui `lastActivityAt`
+ * dan mengirim heartbeat ke `/api/auth/me` maksimal 1x per 30 detik.
+ */
+export function useIdleTimeout() {
+  const aktivitasTerakhir = useRef(0)
+  const heartbeatTerakhir = useRef(0)
+  const sudahPeringatan = useRef(false)
+  const sudahExpired = useRef(false)
+  const posisiPointerTerakhir = useRef<PointerPosition | null>(null)
+
+  const catatAktivitas = useCallback((kirimHeartbeat = true) => {
+    const sekarang = Date.now()
+    aktivitasTerakhir.current = sekarang
+    sudahPeringatan.current = false
+    sudahExpired.current = false
+    if (!kirimHeartbeat) return
+    if (sekarang - heartbeatTerakhir.current < HEARTBEAT_THROTTLE_MS) return
+    heartbeatTerakhir.current = sekarang
+    // verifySession memanggil GET /api/auth/me secara silent untuk menyegar TTL idle di BE.
+    void useAuthStore.getState().auth.verifySession()
+  }, [])
+
+  useEffect(() => {
+    aktivitasTerakhir.current = Date.now()
+    sudahPeringatan.current = false
+    sudahExpired.current = false
+
+    const handleEventBiasa = () => {
+      catatAktivitas(true)
+    }
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const posisiBaru = { x: e.clientX, y: e.clientY }
+      if (!shouldCountPointerMove(posisiPointerTerakhir.current, posisiBaru)) {
+        return
+      }
+      posisiPointerTerakhir.current = posisiBaru
+      catatAktivitas(true)
+    }
+
+    const handleApiActivity = () => {
+      // Request API non-heartbeat sudah menyegar TTL di server; cukup segarkan timer lokal.
+      catatAktivitas(false)
+    }
+
+    EVENT_AKTIVITAS.forEach((nama) => {
+      window.addEventListener(nama, handleEventBiasa, { passive: true })
+    })
+    window.addEventListener('pointermove', handlePointerMove, { passive: true })
+    // Tangkap event scroll pada kontainer internal (mis. review ekspor / modal) via capture phase.
+    window.addEventListener('scroll', handleEventBiasa, {
+      capture: true,
+      passive: true,
+    })
+    window.addEventListener(API_ACTIVITY_EVENT, handleApiActivity)
+
+    const saatTerlihat = () => {
+      if (document.visibilityState !== 'visible') return
+      // Tab lain mungkin masih aktif. Tanyakan server sebelum memutuskan logout.
+      void useAuthStore
+        .getState()
+        .auth.verifySession()
+        .then((masihAktif) => {
+          if (masihAktif) {
+            aktivitasTerakhir.current = Date.now()
+            sudahPeringatan.current = false
+            sudahExpired.current = false
+          }
+        })
+    }
+    document.addEventListener('visibilitychange', saatTerlihat)
+
+    const timer = window.setInterval(() => {
+      if (sudahExpired.current) return
+      const { auth } = useAuthStore.getState()
+      if (!auth.isAuthenticated()) return
+      const batasMs = Math.max(1, auth.idleTimeoutSeconds) * 1000
+      const status = statusIdle(aktivitasTerakhir.current, Date.now(), batasMs)
+
+      if (status === 'warning' && !sudahPeringatan.current) {
+        sudahPeringatan.current = true
+        const sisaDetik = Math.max(
+          1,
+          Math.round((aktivitasTerakhir.current + batasMs - Date.now()) / 1000)
+        )
+        toast.warning(
+          `Sesi akan berakhir dalam ${sisaDetik} detik. Gerakkan mouse atau tekan tombol untuk tetap masuk.`,
+          { duration: 15_000 }
+        )
+      }
+
+      if (status === 'expired') {
+        sudahExpired.current = true
+        auth.reset()
+        toast.info('Sesi berakhir karena tidak ada aktivitas. Silakan masuk kembali.')
+        idleRedirect.toSignIn()
+      }
+    }, CEK_INTERVAL_MS)
+
+    return () => {
+      EVENT_AKTIVITAS.forEach((nama) => {
+        window.removeEventListener(nama, handleEventBiasa)
+      })
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('scroll', handleEventBiasa, { capture: true })
+      window.removeEventListener(API_ACTIVITY_EVENT, handleApiActivity)
+      document.removeEventListener('visibilitychange', saatTerlihat)
+      window.clearInterval(timer)
+    }
+  }, [catatAktivitas])
+}
