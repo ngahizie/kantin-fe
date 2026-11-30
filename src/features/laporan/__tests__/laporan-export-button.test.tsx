@@ -28,8 +28,10 @@ describe('LaporanExportButton', () => {
 
     // Menu muncul
     await expect.element(getByText('Pilih Format Ekspor')).toBeInTheDocument()
-    await expect.element(getByText('Spreadsheet Excel')).toBeInTheDocument()
-    await expect.element(getByText('Dokumen PDF')).toBeInTheDocument()
+    await expect.element(getByText('Excel', { exact: true })).toBeInTheDocument()
+    await expect.element(getByText('PDF', { exact: true })).toBeInTheDocument()
+    await expect.element(getByText('Spreadsheet Excel')).not.toBeInTheDocument()
+    await expect.element(getByText('Dokumen PDF')).not.toBeInTheDocument()
 
     // Menutup menu kembali
     await userEvent.keyboard('{Escape}')
@@ -52,7 +54,7 @@ describe('LaporanExportButton', () => {
     await expect.element(trigger).toBeInTheDocument()
     await userEvent.click(trigger)
 
-    await expect.element(getByText('Spreadsheet Excel')).toBeInTheDocument()
+    await expect.element(getByText('Excel', { exact: true })).toBeInTheDocument()
     await userEvent.click(getByTestId('btn-export-excel-option'))
 
     expect(onExportExcel).toHaveBeenCalledOnce()
@@ -75,7 +77,7 @@ describe('LaporanExportButton', () => {
     await expect.element(trigger).toBeInTheDocument()
     await userEvent.click(trigger)
 
-    await expect.element(getByText('Dokumen PDF')).toBeInTheDocument()
+    await expect.element(getByText('PDF', { exact: true })).toBeInTheDocument()
     await userEvent.click(getByTestId('btn-export-pdf-option'))
 
     expect(onExportPdf).toHaveBeenCalledOnce()

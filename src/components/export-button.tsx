@@ -96,7 +96,7 @@ export function ExportButton({
     options.push({
       key: 'excel',
       testId: 'btn-export-excel-option',
-      title: 'Spreadsheet Excel',
+      title: 'Excel',
       extension: '.xlsx',
       icon: FileSpreadsheet,
       iconBgClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
@@ -109,7 +109,7 @@ export function ExportButton({
     options.push({
       key: 'pdf',
       testId: 'btn-export-pdf-option',
-      title: 'Dokumen PDF',
+      title: 'PDF',
       extension: '.pdf',
       icon: FileText,
       iconBgClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
