@@ -21,8 +21,10 @@ describe('ExportButton', () => {
     await expect
       .element(getByRole('heading', { name: 'Pilih Format Ekspor' }))
       .toBeInTheDocument()
-    await expect.element(getByText('Spreadsheet Excel')).toBeInTheDocument()
-    await expect.element(getByText('Dokumen PDF')).toBeInTheDocument()
+    await expect.element(getByText('Excel', { exact: true })).toBeInTheDocument()
+    await expect.element(getByText('PDF', { exact: true })).toBeInTheDocument()
+    await expect.element(getByText('Spreadsheet Excel')).not.toBeInTheDocument()
+    await expect.element(getByText('Dokumen PDF')).not.toBeInTheDocument()
 
     await userEvent.click(getByTestId('btn-export-excel-option'))
     expect(onExportExcel).toHaveBeenCalledOnce()
