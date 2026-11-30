@@ -214,15 +214,15 @@ describe('POS Kasir Scan Barcode & Kamera (Issue #231)', () => {
       expect.arrayContaining([7, 6, 4, 2, 14, 15, 8, 1, 11])
     )
     expect(cameraMocks.lastOptions).toMatchObject({
-      delayBetweenScanAttempts: 120,
+      delayBetweenScanAttempts: 180,
       delayBetweenScanSuccess: 250,
     })
     expect(cameraMocks.lastConstraints).toMatchObject({
       audio: false,
       video: {
         facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
       },
     })
 
