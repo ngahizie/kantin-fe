@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatDateIso,
   formatTime,
+  formatTimeString,
   formatTimeWithZone,
   getTimezoneSuffix,
   formatWeekdayShort,
@@ -56,10 +57,19 @@ describe('formatters', () => {
     expect(formatDateIso('2026-11-09T18:00:00Z')).toBe('2026-11-10')
   })
 
-  it('formatTime memformat jam ke pola baku HH:mm 24 jam', () => {
+  it('formatTime memformat jam ke pola baku HH:mm 24 jam tanpa detik', () => {
     expect(formatTime(null)).toBe('-')
     expect(formatTime('invalid-date')).toBe('-')
-    expect(formatTime('2026-11-09T07:30:00Z')).toBe('14:30')
+    expect(formatTime('2026-11-09T07:30:45Z')).toBe('14:30')
+  })
+
+  it('formatTimeString menormalisasi HH:mm:ss ke HH:mm tanpa detik', () => {
+    expect(formatTimeString(null)).toBe('-')
+    expect(formatTimeString(undefined, '23:59')).toBe('23:59')
+    expect(formatTimeString('23:59:00')).toBe('23:59')
+    expect(formatTimeString('08:05:45')).toBe('08:05')
+    expect(formatTimeString('8:05')).toBe('08:05')
+    expect(formatTimeString('invalid', '23:59')).toBe('23:59')
   })
 
   it('getTimezoneSuffix mengembalikan penanda zona waktu', () => {

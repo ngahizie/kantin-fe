@@ -63,7 +63,6 @@ interface DateTimeParts {
   year: string
   hour: string
   minute: string
-  second: string
 }
 
 function getDateTimeParts(date: Date, timeZone = DEFAULT_TIMEZONE): DateTimeParts {
@@ -74,7 +73,6 @@ function getDateTimeParts(date: Date, timeZone = DEFAULT_TIMEZONE): DateTimePart
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
     hour12: false,
   })
   const parts = formatter.formatToParts(date)
@@ -89,7 +87,6 @@ function getDateTimeParts(date: Date, timeZone = DEFAULT_TIMEZONE): DateTimePart
     year: map.year || '1970',
     hour,
     minute: map.minute || '00',
-    second: map.second || '00',
   }
 }
 
@@ -151,6 +148,21 @@ export function formatTime(
   if (!d) return '-'
   const { hour, minute } = getDateTimeParts(d, timeZone)
   return `${hour}:${minute}`
+}
+
+/**
+ * Normalisasi string waktu mentah ("HH:mm:ss" atau "HH:mm") ke tampilan "HH:mm" tanpa detik.
+ * Contoh: "23:59:00" -> "23:59", "08:05:45" -> "08:05"
+ */
+export function formatTimeString(
+  timeStr: string | null | undefined,
+  fallback = '-'
+): string {
+  if (!timeStr) return fallback
+  const trimmed = timeStr.trim()
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(trimmed)
+  if (!match) return fallback
+  return `${match[1].padStart(2, '0')}:${match[2]}`
 }
 
 /**

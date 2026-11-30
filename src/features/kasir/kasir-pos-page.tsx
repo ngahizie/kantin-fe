@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import { useCartStore, type AddCartItemOptions } from '@/stores/use-cart-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
-import { formatRupiah } from '@/lib/formatters'
+import { formatRupiah, formatTimeString } from '@/lib/formatters'
 import {
   getErrorMessage,
   getHttpStatus,
@@ -1299,7 +1299,7 @@ export const KasirPosPage: React.FC = () => {
             <div className='flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300'>
               <AlertTriangle className='h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400' />
               <span>
-                <strong>Perhatian:</strong> Melewati jam operasional tutup ({pengaturan.jamTutupOtomatis || '23:59'}).
+                <strong>Perhatian:</strong> Melewati jam operasional tutup ({formatTimeString(pengaturan.jamTutupOtomatis, '23:59')}).
               </span>
             </div>
           )}
