@@ -54,6 +54,20 @@ export default defineConfig(
       ],
       // Prevent duplicate imports from the same module
       'no-duplicate-imports': 'error',
+      // Cegah penggunaan emoji langsung di UI/string (gunakan ikon lucide-react)
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXText[value=/[\\p{Emoji_Presentation}\\u2600-\\u27BF]/u]',
+          message:
+            'Jangan gunakan emoji pada UI. Gunakan komponen ikon dari lucide-react.',
+        },
+        {
+          selector: 'Literal[value=/[\\p{Emoji_Presentation}\\u2600-\\u27BF]/u]',
+          message:
+            'Jangan gunakan emoji pada string literal. Gunakan komponen ikon dari lucide-react.',
+        },
+      ],
     },
   }
 )
