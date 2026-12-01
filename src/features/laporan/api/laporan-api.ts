@@ -31,8 +31,8 @@ import type { ApiResponse } from '@/lib/api-types'
 
 export const MAX_KERUGIAN_STOK_PAGE_SIZE = 200
 // Di atas plafon BE #449 ekspor (5 dtk connection-timeout + 30 dtk statement_timeout)
-export const EXPORT_REQUEST_TIMEOUT_MS = 45000
-export const EXPORT_TIMEOUT_MESSAGE =
+const EXPORT_REQUEST_TIMEOUT_MS = 45000
+const EXPORT_TIMEOUT_MESSAGE =
   'Ekspor laporan melebihi batas waktu. Silakan persempit rentang tanggal atau ulangi.'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

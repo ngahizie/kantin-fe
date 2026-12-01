@@ -43,7 +43,7 @@ import { stokApi } from '../api/stok-api'
 import { generateReferensiId } from '../stok-utils'
 import { sanitizeStokErrorMessage } from '../stok-error'
 
-export type BatchMutasiMode = 'MASUK' | 'OPNAME' | 'RUSAK'
+type BatchMutasiMode = 'MASUK' | 'OPNAME' | 'RUSAK'
 
 interface BatchMutasiItem {
   menuId: number

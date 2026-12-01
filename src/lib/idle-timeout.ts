@@ -16,7 +16,7 @@ export const idleRedirect = {
   },
 }
 
-export type IdleStatus = 'active' | 'warning' | 'expired'
+type IdleStatus = 'active' | 'warning' | 'expired'
 
 export interface PointerPosition {
   x: number

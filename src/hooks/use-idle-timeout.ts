@@ -13,9 +13,9 @@ import {
 } from '@/stores/use-idle-dialog-store'
 
 /** Jarak minimum dua heartbeat aktivitas ke server. */
-export const HEARTBEAT_THROTTLE_MS = 30_000
+const HEARTBEAT_THROTTLE_MS = 30_000
 /** Tiap berapa ms status idle dihitung (1 detik untuk presisi batas). */
-export const CEK_INTERVAL_MS = 1_000
+const CEK_INTERVAL_MS = 1_000
 
 /** Event window yang langsung dihitung sebagai aktivitas pengguna. */
 const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [

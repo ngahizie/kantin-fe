@@ -113,7 +113,7 @@ export function subscribeKategoriChanges(
   }
 }
 
-export type BarcodeLookupResult =
+type BarcodeLookupResult =
   | { status: 'empty' }
   | { status: 'found'; menu: MenuItem }
   | { status: 'inactive'; menu: MenuItem }
