@@ -35,6 +35,10 @@ export function IdleTimeoutDialog() {
         e.preventDefault()
         confirmBtnRef.current?.focus()
       }}
+      onEscapeKeyDown={(e) => {
+        // Memblokir penutupan otomatis lewat tombol Escape
+        e.preventDefault()
+      }}
       handleConfirm={handleConfirm}
       className='sm:max-w-md'
     />

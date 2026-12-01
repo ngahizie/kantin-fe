@@ -302,4 +302,26 @@ describe('useIdleTimeout (Issue #236)', () => {
     expect(useIdleDialogStore.getState().open).toBe(true)
     expect(assignSpy).not.toHaveBeenCalled()
   })
+
+  it('mempertahankan popup dialog setelah timeout tanpa auto-close meski Escape ditekan atau waktu berlalu lama', async () => {
+    const screen = await render(<IdleHarness />)
+
+    await vi.advanceTimersByTimeAsync(120_000)
+    await expect.element(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(useIdleDialogStore.getState().open).toBe(true)
+
+    // Tekan Escape tidak boleh menutup dialog idle
+    await userEvent.keyboard('{Escape}')
+    // Maju 10 menit tambahan untuk memastikan tidak ada timer auto-close/auto-redirect
+    await vi.advanceTimersByTimeAsync(600_000)
+
+    await expect.element(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(assignSpy).not.toHaveBeenCalled()
+
+    // Dialog baru tertutup setelah tombol Masuk Kembali ditekan
+    await userEvent.click(screen.getByRole('button', { name: 'Masuk Kembali' }))
+    expect(useIdleDialogStore.getState().open).toBe(false)
+    expect(assignSpy).toHaveBeenCalledTimes(1)
+  })
 })

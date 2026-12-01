@@ -28,6 +28,7 @@ type ConfirmDialogProps = {
   className?: string
   children?: React.ReactNode
   onOpenAutoFocus?: (e: Event) => void
+  onEscapeKeyDown?: (e: KeyboardEvent) => void
 } & (
   | { form: string; handleConfirm?: undefined }
   | { form?: undefined; handleConfirm: () => void }
@@ -52,6 +53,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     form,
     handleConfirm,
     onOpenAutoFocus,
+    onEscapeKeyDown,
     ...actions
   } = props
   return (
@@ -60,6 +62,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         role={role}
         className={cn(className && className)}
         onOpenAutoFocus={onOpenAutoFocus ?? ((e) => e.preventDefault())}
+        onEscapeKeyDown={onEscapeKeyDown}
       >
         <AlertDialogHeader className='text-start'>
           <AlertDialogTitle>{title}</AlertDialogTitle>

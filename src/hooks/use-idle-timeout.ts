@@ -53,6 +53,7 @@ export function useIdleTimeout() {
     if (!kirimHeartbeat) return
     if (sekarang - heartbeatTerakhir.current < HEARTBEAT_THROTTLE_MS) return
     heartbeatTerakhir.current = sekarang
+    if (typeof useAuthStore.getState !== 'function') return
     // verifySession memanggil GET /api/auth/me secara silent untuk menyegar TTL idle di BE.
     void useAuthStore.getState().auth.verifySession()
   }, [])
@@ -94,6 +95,7 @@ export function useIdleTimeout() {
     const saatTerlihat = () => {
       if (document.visibilityState !== 'visible') return
       if (useIdleDialogStore.getState().open) return
+      if (typeof useAuthStore.getState !== 'function') return
       // Hanya verifikasi validitas sesi ke server (401 -> reset/dialog); respons 200 tidak boleh mereset countdown.
       void useAuthStore.getState().auth.verifySession()
     }
@@ -101,16 +103,18 @@ export function useIdleTimeout() {
 
     const timer = window.setInterval(() => {
       if (sudahExpired.current) return
+      if (typeof useAuthStore.getState !== 'function') return
       const { auth } = useAuthStore.getState()
       if (!auth.isAuthenticated()) return
+      const now = Date.now()
       const batasMs = Math.max(1, auth.idleTimeoutSeconds) * 1000
-      const status = statusIdle(aktivitasTerakhir.current, Date.now(), batasMs)
+      const status = statusIdle(aktivitasTerakhir.current, now, batasMs)
 
       if (status === 'warning' && !sudahPeringatan.current) {
         sudahPeringatan.current = true
         const sisaDetik = Math.max(
           1,
-          Math.round((aktivitasTerakhir.current + batasMs - Date.now()) / 1000)
+          Math.round((aktivitasTerakhir.current + batasMs - now) / 1000)
         )
         toast.warning(
           `Sesi akan berakhir dalam ${sisaDetik} detik. Gerakkan mouse atau tekan tombol untuk tetap masuk.`,

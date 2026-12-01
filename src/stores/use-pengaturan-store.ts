@@ -29,7 +29,10 @@ interface PengaturanStoreState {
 
   setPengaturan: (data: PengaturanKantin) => void
   resetPengaturanToDefault: () => void
-  fetchPengaturan: () => Promise<PengaturanKantin>
+  fetchPengaturan: (requestOptions?: {
+    silent?: boolean
+    skipIdleActivity?: boolean
+  }) => Promise<PengaturanKantin>
   updatePengaturan: (
     data: PengaturanKantinFormValues
   ) => Promise<PengaturanKantin>
@@ -63,10 +66,10 @@ export const usePengaturanStore = create<PengaturanStoreState>((set, get) => {
       set({ pengaturan: DEFAULT_PENGATURAN })
     },
 
-    fetchPengaturan: async () => {
+    fetchPengaturan: async (requestOptions) => {
       try {
         set({ loadingPengaturan: true })
-        const data = await pengaturanApi.getPengaturan()
+        const data = await pengaturanApi.getPengaturan(requestOptions)
         set({ pengaturan: data })
         return data
       } catch {

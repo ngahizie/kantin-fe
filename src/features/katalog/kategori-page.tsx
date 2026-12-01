@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { katalogApi } from './api/katalog-api'
 import { logKategoriAuditEvent } from './api/kategori-audit'
 import { KategoriFormModal } from './kategori-form-modal'
@@ -52,10 +53,16 @@ import {
 } from './menu-utils'
 import type { KategoriItem } from './types'
 
-async function fetchKategoriWithMenuCounts(previousList?: KategoriItem[]): Promise<KategoriItem[]> {
+async function fetchKategoriWithMenuCounts(
+  previousList?: KategoriItem[],
+  background = false
+): Promise<KategoriItem[]> {
+  const reqOpts = background
+    ? { silent: true, skipIdleActivity: true }
+    : undefined
   const [kategoris, menus] = await Promise.all([
-    katalogApi.getKategoriList(false),
-    katalogApi.getMenuList(undefined, false).catch(() => null),
+    katalogApi.getKategoriList(false, reqOpts),
+    katalogApi.getMenuList(undefined, false, reqOpts).catch(() => null),
   ])
   if (!Array.isArray(menus) && previousList && previousList.length > 0) {
     const prevMap = new Map(previousList.map((k) => [k.id, k.jumlahItem]))
@@ -128,14 +135,19 @@ export function KategoriPage() {
   // Sinkronisasi latar belakang & pasca-mutasi tanpa mengganggu tampilan tabel dengan loading penuh
   const syncKategori = useCallback(
     async (force = false) => {
-      if (!force && inFlightCountRef.current > 0) return
+      if (!force && (useIdleDialogStore.getState().open || inFlightCountRef.current > 0)) {
+        return
+      }
 
       inFlightCountRef.current += 1
       const syncId = ++activeSyncIdRef.current
       const requestEpoch = mutationEpochRef.current
 
       try {
-        const data = await fetchKategoriWithMenuCounts(kategoriListRef.current)
+        const data = await fetchKategoriWithMenuCounts(
+          kategoriListRef.current,
+          !force
+        )
         if (!isMountedRef.current || syncId !== activeSyncIdRef.current) return
         if (!force && requestEpoch !== mutationEpochRef.current) return
 

@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner'
 import { useCartStore, type AddCartItemOptions } from '@/stores/use-cart-store'
 import { useAuthStore } from '@/stores/auth-store'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
 import { formatRupiah, formatTimeString } from '@/lib/formatters'
 import {
@@ -398,6 +399,7 @@ export const KasirPosPage: React.FC = () => {
   useEffect(() => {
     const timer = setInterval(async () => {
       if (
+        useIdleDialogStore.getState().open ||
         isProcessing ||
         isPendingActionProcessing ||
         pendingTapDialogOpen ||
@@ -414,8 +416,11 @@ export const KasirPosPage: React.FC = () => {
 
       try {
         const [latestMenus] = await Promise.all([
-          katalogApi.getMenuList(undefined, true),
-          fetchPengaturan(),
+          katalogApi.getMenuList(undefined, true, {
+            silent: true,
+            skipIdleActivity: true,
+          }),
+          fetchPengaturan({ silent: true, skipIdleActivity: true }),
         ])
         setMenus(latestMenus)
       } catch {
