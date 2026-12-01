@@ -224,10 +224,50 @@ describe('useIdleTimeout (Issue #236)', () => {
     expect(assignSpy).not.toHaveBeenCalled()
   })
 
-  it('visibilitychange ke visible menanyakan /api/auth/me dan menunda logout jika masih 200', async () => {
+  it('visibilitychange ke visible tanpa aktivitas tidak mereset countdown meski /api/auth/me menjawab 200', async () => {
     const verifySpy = vi
       .spyOn(useAuthStore.getState().auth, 'verifySession')
       .mockResolvedValue(true)
+
+    await render(<IdleHarness />)
+
+    // Pindah tab berkali-kali hingga detik ke-119 tanpa aktivitas pengguna
+    await vi.advanceTimersByTimeAsync(60_000)
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+
+    expect(verifySpy).toHaveBeenCalledTimes(2)
+    expect(useAuthStore.getState().auth.isAuthenticated()).toBe(true)
+    expect(useIdleDialogStore.getState().open).toBe(false)
+
+    // Detik ke-120: countdown tidak ter-reset, dialog idle tetap muncul
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(useAuthStore.getState().auth.accessToken).toBe('')
+  })
+
+  it('saat mode offline / endpoint /api/auth/me gagal, visibilitychange tidak mereset countdown lokal dan tetap logout di batas waktu', async () => {
+    const verifySpy = vi
+      .spyOn(useAuthStore.getState().auth, 'verifySession')
+      .mockImplementation(async () => useAuthStore.getState().auth.isAuthenticated())
 
     await render(<IdleHarness />)
 
@@ -239,9 +279,12 @@ describe('useIdleTimeout (Issue #236)', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await Promise.resolve()
 
-    await vi.advanceTimersByTimeAsync(2_000)
     expect(verifySpy).toHaveBeenCalled()
-    expect(assignSpy).not.toHaveBeenCalled()
+    expect(useIdleDialogStore.getState().open).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(useAuthStore.getState().auth.accessToken).toBe('')
   })
 
   it('mematuhi batas idleTimeoutSeconds = 300 dari backend tanpa perubahan kode', async () => {
