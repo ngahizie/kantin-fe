@@ -286,10 +286,10 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className='max-h-[90vh] max-w-3xl overflow-y-auto'>
-          <DialogHeader>
+        <DialogContent className='max-h-[90dvh] overflow-x-hidden overflow-y-auto overscroll-contain sm:max-w-3xl'>
+          <DialogHeader className='min-w-0'>
             <DialogTitle className='flex items-center gap-2'>
-              <ScanBarcode className='size-5 text-primary' />
+              <ScanBarcode className='size-5 shrink-0 text-primary' />
               <span>Mutasi Stok Batch (Scan Barcode)</span>
             </DialogTitle>
             <DialogDescription>
@@ -297,9 +297,9 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className='space-y-4'>
+          <form onSubmit={handleSubmit} className='min-w-0 space-y-4'>
             {/* Pilihan Mode Mutasi & Nomor Referensi */}
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <div className='grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'>
               <div className='space-y-1.5'>
                 <Label className='text-xs font-semibold'>Jenis Mutasi</Label>
                 <div className='grid grid-cols-3 gap-1.5'>
@@ -355,9 +355,9 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
             </div>
 
             {/* Area Scan Barcode & Tambah Manual */}
-            <div className='space-y-2.5 rounded-lg border border-border bg-muted/30 p-3'>
-              <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
-                <div className='relative flex-1'>
+            <div className='min-w-0 space-y-2.5 rounded-lg border border-border bg-muted/30 p-3'>
+              <div className='flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center'>
+                <div className='relative min-w-0 flex-1'>
                   <Barcode className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
                   <Input
                     ref={scanInputRef}
@@ -393,13 +393,16 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
               </div>
 
               {/* Pilihan Manual Cadangan */}
-              <div className='flex items-center gap-2'>
+              <div className='flex min-w-0 items-center gap-2'>
                 <Select
                   value={manualMenuId}
                   onValueChange={setManualMenuId}
                   disabled={isSubmitting}
                 >
-                  <SelectTrigger className='h-8 flex-1 bg-background text-xs' aria-label='Pilih Menu Manual'>
+                  <SelectTrigger
+                    className='h-8 min-w-0 flex-1 bg-background text-xs [&_[data-slot=select-value]]:truncate'
+                    aria-label='Pilih Menu Manual'
+                  >
                     <SelectValue placeholder='Atau pilih menu manual tanpa barcode...' />
                   </SelectTrigger>
                   <SelectContent className='max-h-[180px]'>
@@ -416,7 +419,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
                   variant='secondary'
                   onClick={handleManualAdd}
                   disabled={!manualMenuId || isSubmitting}
-                  className='h-8 gap-1 text-xs'
+                  className='h-8 shrink-0 gap-1 text-xs'
                 >
                   <Plus className='size-3.5' />
                   <span>Tambah</span>
@@ -425,144 +428,150 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
             </div>
 
             {/* Tabel Daftar Barang Batch */}
-            <div className='rounded-lg border border-border overflow-hidden'>
-              <div className='overflow-x-auto'>
-                <Table>
-                  <TableHeader>
-                    <TableRow className='bg-muted/50'>
-                      <TableHead className='text-xs font-semibold'>Produk</TableHead>
-                      <TableHead className='w-24 text-center text-xs font-semibold'>Stok Saat Ini</TableHead>
-                      <TableHead className='w-28 text-center text-xs font-semibold'>
-                        {mode === 'OPNAME' ? 'Qty Fisik' : 'Qty'}
+            <div
+              role='region'
+              aria-label='Daftar barang mutasi stok'
+              className='w-full min-w-0 overflow-hidden rounded-lg border border-border'
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow className='bg-muted/50'>
+                    <TableHead className='min-w-[140px] whitespace-normal text-xs font-semibold'>
+                      Produk
+                    </TableHead>
+                    <TableHead className='w-20 whitespace-normal text-center text-xs font-semibold leading-tight'>
+                      Stok Saat Ini
+                    </TableHead>
+                    <TableHead className='w-24 text-center text-xs font-semibold'>
+                      {mode === 'OPNAME' ? 'Qty Fisik' : 'Qty'}
+                    </TableHead>
+                    {mode === 'MASUK' ? (
+                      <TableHead className='w-32 whitespace-normal text-center text-xs font-semibold leading-tight'>
+                        Harga Beli / Unit (Rp)
                       </TableHead>
-                      {mode === 'MASUK' ? (
-                        <TableHead className='w-36 text-center text-xs font-semibold'>
-                          Harga Beli / Unit (Rp)
-                        </TableHead>
-                      ) : (
-                        <TableHead className='min-w-[180px] text-xs font-semibold'>
-                          Alasan <span className='text-destructive'>*</span>
-                        </TableHead>
-                      )}
-                      <TableHead className='w-12 text-center text-xs font-semibold'>Hapus</TableHead>
+                    ) : (
+                      <TableHead className='min-w-[150px] text-xs font-semibold'>
+                        Alasan <span className='text-destructive'>*</span>
+                      </TableHead>
+                    )}
+                    <TableHead className='w-12 text-center text-xs font-semibold'>Hapus</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {batchItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={5}
+                        className='h-24 whitespace-normal text-center text-xs text-muted-foreground'
+                      >
+                        Belum ada barang di daftar. Scan barcode produk atau pilih menu secara manual di atas.
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {batchItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell
-                          colSpan={5}
-                          className='h-24 text-center text-xs text-muted-foreground'
-                        >
-                          Belum ada barang di daftar. Scan barcode produk atau pilih menu secara manual di atas.
+                  ) : (
+                    batchItems.map((item) => (
+                      <TableRow key={item.menuId}>
+                        <TableCell className='whitespace-normal'>
+                          <div className='flex min-w-0 flex-col'>
+                            <span className='text-xs font-semibold break-words text-foreground'>
+                              {item.nama}
+                            </span>
+                            <div className='mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground'>
+                              <Badge variant='outline' className='px-1.5 py-0 text-[10px]'>
+                                {item.satuan}
+                              </Badge>
+                              {item.kodeBarcode && (
+                                <span className='font-mono'>{item.kodeBarcode}</span>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-xs tabular-nums'>
+                          {item.stokBerjalan}
+                        </TableCell>
+                        <TableCell>
+                          {mode === 'OPNAME' ? (
+                            <Input
+                              type='number'
+                              min={0}
+                              aria-label={`Qty fisik ${item.nama}`}
+                              value={item.qtyFisik}
+                              onChange={(e) =>
+                                updateBatchItem(item.menuId, {
+                                  qtyFisik: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                })
+                              }
+                              className='h-8 text-center font-mono text-xs tabular-nums'
+                            />
+                          ) : (
+                            <Input
+                              type='number'
+                              min={1}
+                              aria-label={`Qty ${item.nama}`}
+                              value={item.qty}
+                              onChange={(e) =>
+                                updateBatchItem(item.menuId, {
+                                  qty: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                })
+                              }
+                              className='h-8 text-center font-mono text-xs tabular-nums'
+                            />
+                          )}
+                        </TableCell>
+                        {mode === 'MASUK' ? (
+                          <TableCell>
+                            <Input
+                              type='number'
+                              min={0}
+                              aria-label={`Harga beli ${item.nama}`}
+                              value={item.hargaBeliPerUnit}
+                              onChange={(e) =>
+                                updateBatchItem(item.menuId, {
+                                  hargaBeliPerUnit: Math.max(
+                                    0,
+                                    parseInt(e.target.value, 10) || 0
+                                  ),
+                                })
+                              }
+                              className='h-8 text-right font-mono text-xs tabular-nums'
+                            />
+                          </TableCell>
+                        ) : (
+                          <TableCell>
+                            <Input
+                              aria-label={`Alasan ${item.nama}`}
+                              value={item.alasan}
+                              onChange={(e) =>
+                                updateBatchItem(item.menuId, { alasan: e.target.value })
+                              }
+                              placeholder='Wajib min. 3 karakter'
+                              className='h-8 text-xs'
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className='text-center'>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='icon'
+                            onClick={() => removeBatchItem(item.menuId)}
+                            aria-label={`Hapus ${item.nama}`}
+                            className='size-7 text-destructive hover:text-destructive'
+                          >
+                            <Trash2 className='size-3.5' />
+                          </Button>
                         </TableCell>
                       </TableRow>
-                    ) : (
-                      batchItems.map((item) => (
-                        <TableRow key={item.menuId}>
-                          <TableCell>
-                            <div className='flex flex-col'>
-                              <span className='text-xs font-semibold text-foreground'>
-                                {item.nama}
-                              </span>
-                              <div className='mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground'>
-                                <Badge variant='outline' className='px-1.5 py-0 text-[10px]'>
-                                  {item.satuan}
-                                </Badge>
-                                {item.kodeBarcode && (
-                                  <span className='font-mono'>{item.kodeBarcode}</span>
-                                )}
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell className='text-center font-mono text-xs tabular-nums'>
-                            {item.stokBerjalan}
-                          </TableCell>
-                          <TableCell>
-                            {mode === 'OPNAME' ? (
-                              <Input
-                                type='number'
-                                min={0}
-                                aria-label={`Qty fisik ${item.nama}`}
-                                value={item.qtyFisik}
-                                onChange={(e) =>
-                                  updateBatchItem(item.menuId, {
-                                    qtyFisik: Math.max(0, parseInt(e.target.value, 10) || 0),
-                                  })
-                                }
-                                className='h-8 text-center font-mono text-xs tabular-nums'
-                              />
-                            ) : (
-                              <Input
-                                type='number'
-                                min={1}
-                                aria-label={`Qty ${item.nama}`}
-                                value={item.qty}
-                                onChange={(e) =>
-                                  updateBatchItem(item.menuId, {
-                                    qty: Math.max(1, parseInt(e.target.value, 10) || 1),
-                                  })
-                                }
-                                className='h-8 text-center font-mono text-xs tabular-nums'
-                              />
-                            )}
-                          </TableCell>
-                          {mode === 'MASUK' ? (
-                            <TableCell>
-                              <Input
-                                type='number'
-                                min={0}
-                                aria-label={`Harga beli ${item.nama}`}
-                                value={item.hargaBeliPerUnit}
-                                onChange={(e) =>
-                                  updateBatchItem(item.menuId, {
-                                    hargaBeliPerUnit: Math.max(
-                                      0,
-                                      parseInt(e.target.value, 10) || 0
-                                    ),
-                                  })
-                                }
-                                className='h-8 text-right font-mono text-xs tabular-nums'
-                              />
-                            </TableCell>
-                          ) : (
-                            <TableCell>
-                              <Input
-                                aria-label={`Alasan ${item.nama}`}
-                                value={item.alasan}
-                                onChange={(e) =>
-                                  updateBatchItem(item.menuId, { alasan: e.target.value })
-                                }
-                                placeholder='Wajib min. 3 karakter'
-                                className='h-8 text-xs'
-                              />
-                            </TableCell>
-                          )}
-                          <TableCell className='text-center'>
-                            <Button
-                              type='button'
-                              variant='ghost'
-                              size='icon'
-                              onClick={() => removeBatchItem(item.menuId)}
-                              aria-label={`Hapus ${item.nama}`}
-                              className='size-7 text-destructive hover:text-destructive'
-                            >
-                              <Trash2 className='size-3.5' />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
             </div>
 
-            <DialogFooter className='gap-2 sm:justify-between'>
+            <DialogFooter className='min-w-0 gap-2 sm:justify-between'>
               <span className='self-center text-xs text-muted-foreground tabular-nums'>
                 Total item: <strong>{batchItems.length}</strong> menu
               </span>
-              <div className='flex items-center gap-2'>
+              <div className='flex flex-wrap items-center justify-end gap-2'>
                 <Button
                   type='button'
                   variant='outline'

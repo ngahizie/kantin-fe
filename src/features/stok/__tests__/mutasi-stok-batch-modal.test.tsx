@@ -1,3 +1,4 @@
+import '@/styles/index.css'
 import type { ReactNode } from 'react'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -258,5 +259,61 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
     await expect
       .element(page.getByRole('option', { name: /Menu Batch 8/i }))
       .toBeInTheDocument()
+  })
+
+  it('tidak menyebabkan modal MutasiStokBatchModal meluber atau bisa digeser horizontal di desktop maupun mobile', async () => {
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+    const longMenus: MenuItem[] = [
+      {
+        id: 99,
+        kategoriId: 1,
+        nama: 'Roti Cokelat Keju Spesial Kemasan Jumbo Ekonomis Sekolah Skoolia',
+        kodeBarcode: '8991002003999',
+        hargaJual: 12000,
+        satuan: 'BUNGKUS',
+        stokMinimum: 5,
+        stokBerjalan: 25,
+        aktif: true,
+      },
+    ]
+
+    try {
+      await page.viewport(1280, 800)
+      await render(
+        <MutasiStokBatchModal
+          open
+          onOpenChange={() => {}}
+          menus={longMenus}
+          onSuccess={() => {}}
+        />
+      )
+
+      const scanInput = page.getByTestId('input-batch-barcode-scan')
+      await userEvent.fill(scanInput, '8991002003999')
+      await userEvent.keyboard('{Enter}')
+      await expect
+        .element(page.getByText(/Roti Cokelat Keju Spesial/i).first())
+        .toBeInTheDocument()
+
+      const dialogEl = page.getByRole('dialog').element() as HTMLElement
+      expect(window.getComputedStyle(dialogEl).overflowX).toBe('hidden')
+      expect(dialogEl.clientWidth).toBeGreaterThan(600)
+      expect(dialogEl.scrollWidth).toBeLessThanOrEqual(dialogEl.clientWidth)
+
+      const tableContainer = dialogEl.querySelector(
+        '[data-slot="table-container"]'
+      ) as HTMLElement | null
+      expect(tableContainer).not.toBeNull()
+      expect(tableContainer!.scrollWidth).toBeLessThanOrEqual(tableContainer!.clientWidth)
+
+      await page.viewport(390, 844)
+      await expect.element(page.getByRole('dialog')).toBeVisible()
+      expect(dialogEl.scrollWidth).toBeLessThanOrEqual(dialogEl.clientWidth)
+
+      await userEvent.click(page.getByRole('button', { name: 'Stok Opname' }))
+      expect(dialogEl.scrollWidth).toBeLessThanOrEqual(dialogEl.clientWidth)
+    } finally {
+      await page.viewport(1280, 800)
+    }
   })
 })
