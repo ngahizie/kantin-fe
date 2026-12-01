@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
 import { BarcodeCameraDialog } from './barcode-camera-dialog'
 
 const mockState = vi.hoisted(() => ({
   possibleFormats: [] as number[],
   hints: new Map<number, unknown>(),
   stop: vi.fn(),
-  streamVideoConstraintsApply: vi.fn().mockResolvedValue(undefined),
+  decodeFromImageUrl: vi.fn().mockRejectedValue(new Error('not found')),
+  decodeBarcodeFromImageBlob: vi.fn<() => Promise<string | null>>().mockResolvedValue(null),
   triggerResult: null as null | ((code: string, format?: number) => void),
+}))
+
+vi.mock('@/lib/barcode-wasm', () => ({
+  ensureWasmScannerReady: vi.fn().mockResolvedValue(false),
+  decodeBarcodeFromVideoFrame: vi.fn().mockResolvedValue(null),
+  decodeBarcodeFromImageBlob: () => mockState.decodeBarcodeFromImageBlob(),
 }))
 
 vi.mock('@zxing/browser', () => ({
@@ -35,25 +43,30 @@ vi.mock('@zxing/browser', () => ({
   },
   BrowserMultiFormatReader: class MockLinearReader {
     hints = mockState.hints
+    constructor(hints?: Map<number, unknown>) {
+      if (hints) {
+        hints.forEach((value, key) => {
+          mockState.hints.set(key, value)
+        })
+        this.hints = hints
+      }
+    }
     set possibleFormats(formats: number[]) {
       mockState.possibleFormats = formats
     }
-    async decodeFromVideoDevice(
-      _deviceId: string | undefined,
+    decodeFromImageUrl(url: string) {
+      return mockState.decodeFromImageUrl(url)
+    }
+    async decodeFromConstraints(
+      _constraints: MediaStreamConstraints,
       _video: HTMLVideoElement,
       callback: (
         result: { getText: () => string; getBarcodeFormat?: () => number } | undefined,
         err: unknown,
-        controls: {
-          stop: () => void
-          streamVideoConstraintsApply?: (c: MediaTrackConstraints) => Promise<void>
-        }
+        controls: { stop: () => void }
       ) => void
     ) {
-      const controls = {
-        stop: mockState.stop,
-        streamVideoConstraintsApply: mockState.streamVideoConstraintsApply,
-      }
+      const controls = { stop: mockState.stop }
       mockState.triggerResult = (code: string, format?: number) => {
         callback(
           {
@@ -69,12 +82,15 @@ vi.mock('@zxing/browser', () => ({
   },
 }))
 
-describe('BarcodeCameraDialog — Prioritas Barcode Batang (1D)', () => {
+describe('BarcodeCameraDialog — Prioritas Barcode Batang (1D) & Scan dari Foto', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     mockState.possibleFormats = []
     mockState.hints.clear()
-    mockState.stop.mockClear()
-    mockState.streamVideoConstraintsApply.mockClear()
+    mockState.decodeFromImageUrl.mockReset()
+    mockState.decodeFromImageUrl.mockRejectedValue(new Error('not found'))
+    mockState.decodeBarcodeFromImageBlob.mockReset()
+    mockState.decodeBarcodeFromImageBlob.mockResolvedValue(null)
     mockState.triggerResult = null
   })
 
@@ -112,6 +128,45 @@ describe('BarcodeCameraDialog — Prioritas Barcode Batang (1D)', () => {
     expect(onDetected).toHaveBeenCalledTimes(1)
     expect(onDetected).toHaveBeenCalledWith('8991002125025')
     expect(mockState.stop).toHaveBeenCalledOnce()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('menampilkan tombol Scan dari Foto untuk upload gambar barcode batang dan menampilkan pesan jika tidak terbaca', async () => {
+    const onDetected = vi.fn()
+    const onOpenChange = vi.fn()
+    mockState.decodeBarcodeFromImageBlob
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce('8991002125025')
+
+    await render(
+      <BarcodeCameraDialog
+        open
+        onOpenChange={onOpenChange}
+        onDetected={onDetected}
+        continuous={false}
+      />
+    )
+
+    await expect
+      .element(page.getByTestId('btn-barcode-scan-photo'))
+      .toBeInTheDocument()
+
+    const fileInput = page.getByTestId('input-barcode-photo-upload')
+    const blurryFile = new File(['blur'], 'buram.png', { type: 'image/png' })
+    await userEvent.upload(fileInput, blurryFile)
+
+    await expect
+      .element(page.getByText(/Barcode batang pada foto belum terbaca/i))
+      .toBeInTheDocument()
+    expect(onDetected).not.toHaveBeenCalled()
+
+    const clearFile = new File(['ok'], 'barcode.png', { type: 'image/png' })
+    await userEvent.upload(fileInput, clearFile)
+
+    await vi.waitFor(() => {
+      expect(mockState.decodeBarcodeFromImageBlob).toHaveBeenCalledTimes(2)
+      expect(onDetected).toHaveBeenCalledWith('8991002125025')
+    })
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
