@@ -29,8 +29,8 @@ describe('statusIdle', () => {
     expect(statusIdle(mulai, mulai + 1, -100)).toBe('expired')
   })
 
-  it('default 120 detik sesuai konfigurasi uji cepat', () => {
-    expect(DEFAULT_IDLE_TIMEOUT_SECONDS).toBe(120)
+  it('default 900 detik (15 menit) setelah login', () => {
+    expect(DEFAULT_IDLE_TIMEOUT_SECONDS).toBe(900)
   })
 })
 

@@ -28,6 +28,9 @@ const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
 /**
  * Auto-logout idle untuk semua peran.
  *
+ * Timer mulai ketika layout terautentikasi dipasang, yaitu setelah pengguna
+ * berhasil masuk. Sebelum login tidak ada sesi yang dihitung sebagai idle.
+ *
  * Aktivitas apa pun (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
  * perubahan visibilitas tab, dan request API berjalan) memperbarui `lastActivityAt`
  * dan mengirim heartbeat ke `/api/auth/me` maksimal 1x per 30 detik.
