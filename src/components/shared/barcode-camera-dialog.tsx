@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react'
-import type { IScannerControls } from '@zxing/browser'
+import type { BarcodeFormat, IScannerControls } from '@zxing/browser'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -27,6 +27,26 @@ interface BarcodeCameraDialogProps {
   cooldownMs?: number
   title?: string
   description?: string
+}
+
+// DecodeHintType.TRY_HARDER bernilai 3 di @zxing/library; disetel agar scanner membaca barcode batang vertikal/padat lebih andal.
+const ZXING_HINT_TRY_HARDER = 3
+
+function getLinearBarcodeFormats(
+  barcodeFormat?: typeof BarcodeFormat
+): BarcodeFormat[] {
+  // Prioritaskan & batasi pada format barcode batang (1D); abaikan QR BPOM/kemasan
+  return [
+    barcodeFormat?.EAN_13 ?? (7 as BarcodeFormat),
+    barcodeFormat?.EAN_8 ?? (6 as BarcodeFormat),
+    barcodeFormat?.UPC_A ?? (14 as BarcodeFormat),
+    barcodeFormat?.UPC_E ?? (15 as BarcodeFormat),
+    barcodeFormat?.CODE_128 ?? (4 as BarcodeFormat),
+    barcodeFormat?.CODE_39 ?? (2 as BarcodeFormat),
+    barcodeFormat?.CODE_93 ?? (3 as BarcodeFormat),
+    barcodeFormat?.ITF ?? (8 as BarcodeFormat),
+    barcodeFormat?.CODABAR ?? (1 as BarcodeFormat),
+  ]
 }
 
 function mapCameraErrorMessage(err: unknown): string {
@@ -56,7 +76,7 @@ export const BarcodeCameraDialog: React.FC<BarcodeCameraDialogProps> = ({
   continuous = true,
   cooldownMs = 1200,
   title = 'Scan Barcode via Kamera',
-  description = 'Arahkan kamera ke barcode kemasan produk hingga terbaca otomatis.',
+  description = 'Arahkan kamera ke barcode batang (garis) kemasan produk hingga terbaca otomatis.',
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const controlsRef = useRef<IScannerControls | null>(null)
@@ -116,20 +136,43 @@ export const BarcodeCameraDialog: React.FC<BarcodeCameraDialogProps> = ({
           throw new Error('navigator.mediaDevices tidak tersedia pada browser ini')
         }
 
-        const { BrowserCodeReader, BrowserMultiFormatReader } = await import(
-          '@zxing/browser'
-        )
+        const {
+          BarcodeFormat: LoadedBarcodeFormat,
+          BrowserCodeReader,
+          BrowserMultiFormatReader,
+        } = await import('@zxing/browser')
         if (cancelled) return
 
         const videoEl = videoRef.current
         if (!videoEl) return
 
-        const reader = new BrowserMultiFormatReader()
+        const linearFormats = getLinearBarcodeFormats(LoadedBarcodeFormat)
+        const reader = new BrowserMultiFormatReader(undefined, {
+          delayBetweenScanAttempts: 150,
+        })
+        if (reader.hints instanceof Map) {
+          reader.hints.set(ZXING_HINT_TRY_HARDER as never, true)
+        }
+        if ('possibleFormats' in reader) {
+          reader.possibleFormats = linearFormats
+        }
+
         const controls = await reader.decodeFromVideoDevice(
           selectedDeviceId || undefined,
           videoEl,
           (result, _err, activeControls) => {
             if (cancelled || !result) return
+            const detectedFormat =
+              typeof result.getBarcodeFormat === 'function'
+                ? result.getBarcodeFormat()
+                : undefined
+            if (
+              detectedFormat !== undefined &&
+              !linearFormats.includes(detectedFormat)
+            ) {
+              return
+            }
+
             const code = result.getText().trim()
             if (!code) return
 
@@ -161,6 +204,19 @@ export const BarcodeCameraDialog: React.FC<BarcodeCameraDialogProps> = ({
         controlsRef.current = controls
         setCameraError(null)
         setReadySessionKey(currentSessionKey)
+
+        if (typeof controls.streamVideoConstraintsApply === 'function') {
+          try {
+            await Promise.resolve(
+              controls.streamVideoConstraintsApply({
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              })
+            )
+          } catch {
+            // Abaikan jika perangkat kamera tidak mendukung penyesuaian resolusi
+          }
+        }
 
         try {
           const list = await BrowserCodeReader.listVideoInputDevices()
@@ -289,6 +345,10 @@ export const BarcodeCameraDialog: React.FC<BarcodeCameraDialogProps> = ({
               </div>
             )}
           </div>
+
+          <p className='text-center text-[11px] text-muted-foreground'>
+            Fokus ke barcode batang (EAN/UPC/Code-128). Kode QR kemasan diabaikan.
+          </p>
         </div>
 
         <DialogFooter>
