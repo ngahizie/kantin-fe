@@ -195,4 +195,20 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
       window.removeEventListener(API_ACTIVITY_EVENT, listener)
     }
   })
+
+  it('tidak menimpa dialog idle timeout dengan redirect/toast saat 401 susulan muncul ketika popup sudah terbuka', async () => {
+    useIdleDialogStore.getState().openDialog('Ahmad Kasir', 'Kasir')
+    expect(useIdleDialogStore.getState().open).toBe(true)
+
+    const followUp401 = new AxiosError('Unauthorized')
+    followUp401.config = { url: '/api/katalog/menu' } as InternalAxiosRequestConfig
+    followUp401.response = {
+      status: 401,
+      data: { message: 'Token tidak valid' },
+    } as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(followUp401)).rejects.toBe(followUp401)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(toastMocks.error).not.toHaveBeenCalled()
+  })
 })

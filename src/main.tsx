@@ -9,12 +9,24 @@ import {
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { handleServerError } from '@/lib/handle-server-error'
+import { isIdleTimeoutErrorMessage } from '@/lib/idle-timeout'
 import { ThemeProvider } from './context/theme-provider'
 // Generated Routes
 import { routeTree } from './routeTree.gen'
 // Styles
 import './styles/index.css'
+
+/** Cek apakah 401 sudah ditangani dialog idle timeout agar tidak memicu auto-redirect / toast ganda. */
+function isHandledIdleSessionError(error: unknown): boolean {
+  if (!(error instanceof AxiosError) || error.response?.status !== 401) {
+    return false
+  }
+  if (useIdleDialogStore.getState().open) return true
+  const data = error.response?.data as { message?: unknown } | undefined
+  return isIdleTimeoutErrorMessage(data?.message)
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,6 +48,7 @@ const queryClient = new QueryClient({
     },
     mutations: {
       onError: (error) => {
+        if (isHandledIdleSessionError(error)) return
         handleServerError(error)
 
         if (error instanceof AxiosError) {
@@ -48,6 +61,7 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error) => {
+      if (isHandledIdleSessionError(error)) return
       if (error instanceof AxiosError) {
         if (error.response?.status === 401) {
           toast.error('Session expired!')

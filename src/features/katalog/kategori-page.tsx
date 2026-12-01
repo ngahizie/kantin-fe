@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { katalogApi } from './api/katalog-api'
 import { logKategoriAuditEvent } from './api/kategori-audit'
 import { KategoriFormModal } from './kategori-form-modal'
@@ -134,7 +135,9 @@ export function KategoriPage() {
   // Sinkronisasi latar belakang & pasca-mutasi tanpa mengganggu tampilan tabel dengan loading penuh
   const syncKategori = useCallback(
     async (force = false) => {
-      if (!force && inFlightCountRef.current > 0) return
+      if (!force && (useIdleDialogStore.getState().open || inFlightCountRef.current > 0)) {
+        return
+      }
 
       inFlightCountRef.current += 1
       const syncId = ++activeSyncIdRef.current

@@ -179,7 +179,13 @@ apiClient.interceptors.response.use(
       removeCookie('kantin_access_token')
 
       // Untuk 401 non-idle (mis. token dicabut / JWT expired), langsung redirect seperti biasa
-      if (!isIdleTimeout && !isSilent && !isOnAuthPage) {
+      // kecuali bila dialog idle timeout sedang terbuka agar popup tetap bertahan sampai diklik Masuk Kembali.
+      if (
+        !isIdleTimeout &&
+        !isSilent &&
+        !isOnAuthPage &&
+        !useIdleDialogStore.getState().open
+      ) {
         toast.error('Sesi Anda telah berakhir, silakan login kembali')
         window.location.href = '/sign-in'
       }
