@@ -31,9 +31,11 @@ const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
  * Timer mulai ketika layout terautentikasi dipasang, yaitu setelah pengguna
  * berhasil masuk. Sebelum login tidak ada sesi yang dihitung sebagai idle.
  *
- * Aktivitas apa pun (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
- * perubahan visibilitas tab, dan request API berjalan) memperbarui `lastActivityAt`
+ * Aktivitas pengguna (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
+ * dan request API nyata dari interaksi pengguna) memperbarui `lastActivityAt`
  * dan mengirim heartbeat ke `/api/auth/me` maksimal 1x per 30 detik.
+ * Perubahan visibilitas tab (`visibilitychange`) hanya memverifikasi sesi ke server
+ * tanpa mereset countdown idle.
  */
 export function useIdleTimeout() {
   const aktivitasTerakhir = useRef(0)
@@ -91,17 +93,9 @@ export function useIdleTimeout() {
 
     const saatTerlihat = () => {
       if (document.visibilityState !== 'visible') return
-      // Tab lain mungkin masih aktif. Tanyakan server sebelum memutuskan logout.
-      void useAuthStore
-        .getState()
-        .auth.verifySession()
-        .then((masihAktif) => {
-          if (masihAktif) {
-            aktivitasTerakhir.current = Date.now()
-            sudahPeringatan.current = false
-            sudahExpired.current = false
-          }
-        })
+      if (useIdleDialogStore.getState().open) return
+      // Hanya verifikasi validitas sesi ke server (401 -> reset/dialog); respons 200 tidak boleh mereset countdown.
+      void useAuthStore.getState().auth.verifySession()
     }
     document.addEventListener('visibilitychange', saatTerlihat)
 
