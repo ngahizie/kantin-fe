@@ -15,7 +15,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   kasir: 'Petugas Kasir POS',
 }
 
-export const VALID_USER_ROLES: readonly UserRole[] = [
+const VALID_USER_ROLES: readonly UserRole[] = [
   'kasir',
   'pengelola',
   'tu',
@@ -100,7 +100,7 @@ function matchBackendRoleList(roles: readonly string[]): UserRole | null {
 /**
  * Memeriksa apakah string peran termasuk `UserRole` yang valid.
  */
-export function isValidUserRole(role: unknown): role is UserRole {
+function isValidUserRole(role: unknown): role is UserRole {
   return typeof role === 'string' && VALID_USER_ROLES.includes(role as UserRole)
 }
 

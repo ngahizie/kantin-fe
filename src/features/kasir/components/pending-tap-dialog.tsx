@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import type { TapTransaksiData } from '../types'
 
-export interface PendingTapDialogProps {
+interface PendingTapDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   pendingTaps: TapTransaksiData[]
@@ -170,5 +170,3 @@ export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
     </Dialog>
   )
 }
-
-export default PendingTapDialog

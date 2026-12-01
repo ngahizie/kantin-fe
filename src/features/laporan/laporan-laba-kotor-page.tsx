@@ -23,7 +23,8 @@ import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
 import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
-import { sanitizeFormulaCell, exportTableToPdf } from '@/lib/pdfExport'
+import { sanitizeFormulaCell } from '@/lib/export-helpers'
+import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
   LaporanDateFilter,

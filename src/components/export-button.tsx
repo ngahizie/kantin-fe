@@ -10,7 +10,6 @@ export interface ExportButtonProps {
   isLoading?: boolean
   label?: string
   dialogTitle?: string
-  dialogDescription?: string
   className?: string
   buttonVariant?: 'default' | 'secondary' | 'outline' | 'ghost'
   'data-testid'?: string
