@@ -414,8 +414,11 @@ export const KasirPosPage: React.FC = () => {
 
       try {
         const [latestMenus] = await Promise.all([
-          katalogApi.getMenuList(undefined, true),
-          fetchPengaturan(),
+          katalogApi.getMenuList(undefined, true, {
+            silent: true,
+            skipIdleActivity: true,
+          }),
+          fetchPengaturan({ silent: true, skipIdleActivity: true }),
         ])
         setMenus(latestMenus)
       } catch {

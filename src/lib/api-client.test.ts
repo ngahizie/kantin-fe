@@ -14,6 +14,7 @@ vi.mock('sonner', () => ({
 }))
 
 import apiClient from './api-client'
+import { API_ACTIVITY_EVENT } from './idle-timeout'
 import { SERVICE_UNAVAILABLE_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './validation-error'
 import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { ROLE_CONFIGS, useRoleStore } from '@/stores/use-role-store'
@@ -151,5 +152,47 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
 
     await expect(invokeResponseErrorInterceptor(revoked401)).rejects.toBe(revoked401)
     expect(useIdleDialogStore.getState().open).toBe(false)
+  })
+
+  it('tidak memancarkan event aktivitas idle saat skipIdleActivity=true (background polling)', async () => {
+    const reqHandlers = (
+      apiClient.interceptors.request as unknown as {
+        handlers: Array<{ fulfilled?: (cfg: InternalAxiosRequestConfig) => Promise<InternalAxiosRequestConfig> | InternalAxiosRequestConfig }>
+      }
+    ).handlers
+    const resHandlers = (
+      apiClient.interceptors.response as unknown as {
+        handlers: Array<{ fulfilled?: (res: AxiosResponse) => AxiosResponse }>
+      }
+    ).handlers
+
+    const reqFulfilled = reqHandlers.find((h) => typeof h?.fulfilled === 'function')?.fulfilled
+    const resFulfilled = resHandlers.find((h) => typeof h?.fulfilled === 'function')?.fulfilled
+    expect(reqFulfilled).toBeDefined()
+    expect(resFulfilled).toBeDefined()
+
+    const listener = vi.fn()
+    window.addEventListener(API_ACTIVITY_EVENT, listener)
+    try {
+      const bgConfig = {
+        url: '/api/katalog/menu',
+        headers: {},
+        silent: true,
+        skipIdleActivity: true,
+      } as unknown as InternalAxiosRequestConfig
+      await reqFulfilled!(bgConfig)
+      resFulfilled!({ config: bgConfig, data: {} } as AxiosResponse)
+      expect(listener).not.toHaveBeenCalled()
+
+      const activeConfig = {
+        url: '/api/kasir/transaksi',
+        headers: {},
+      } as unknown as InternalAxiosRequestConfig
+      await reqFulfilled!(activeConfig)
+      resFulfilled!({ config: activeConfig, data: {} } as AxiosResponse)
+      expect(listener).toHaveBeenCalledTimes(2)
+    } finally {
+      window.removeEventListener(API_ACTIVITY_EVENT, listener)
+    }
   })
 })

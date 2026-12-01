@@ -14,6 +14,7 @@ declare module 'axios' {
     silent?: boolean
     skipToast?: boolean
     skipForbiddenToast?: boolean
+    skipIdleActivity?: boolean
   }
 }
 import { toast } from 'sonner'
@@ -37,6 +38,17 @@ import {
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8082'
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
+
+function shouldSkipIdleActivity(config?: {
+  silent?: boolean
+  skipIdleActivity?: boolean
+  url?: string
+}): boolean {
+  return (
+    Boolean(config?.skipIdleActivity) ||
+    (Boolean(config?.silent) && Boolean(config?.url?.includes('/auth/me')))
+  )
+}
 
 const apiClient: AxiosInstance = axios.create({
   baseURL,
@@ -101,9 +113,7 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
-    const isSilentHeartbeat =
-      Boolean(config.silent) && Boolean(config.url?.includes('/auth/me'))
-    if (!isSilentHeartbeat && typeof window !== 'undefined') {
+    if (!shouldSkipIdleActivity(config) && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(API_ACTIVITY_EVENT))
     }
     return config
@@ -115,10 +125,10 @@ apiClient.interceptors.request.use(
 // Response Interceptor: Tangani error umum (401, 403, 500) dan validasi (400)
 apiClient.interceptors.response.use(
   (response) => {
-    const cfg = response.config as { silent?: boolean; url?: string } | undefined
-    const isSilentHeartbeat =
-      Boolean(cfg?.silent) && Boolean(cfg?.url?.includes('/auth/me'))
-    if (!isSilentHeartbeat && typeof window !== 'undefined') {
+    const cfg = response.config as
+      | { silent?: boolean; skipIdleActivity?: boolean; url?: string }
+      | undefined
+    if (!shouldSkipIdleActivity(cfg) && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(API_ACTIVITY_EVENT))
     }
     return response

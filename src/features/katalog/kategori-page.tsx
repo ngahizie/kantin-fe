@@ -52,10 +52,16 @@ import {
 } from './menu-utils'
 import type { KategoriItem } from './types'
 
-async function fetchKategoriWithMenuCounts(previousList?: KategoriItem[]): Promise<KategoriItem[]> {
+async function fetchKategoriWithMenuCounts(
+  previousList?: KategoriItem[],
+  background = false
+): Promise<KategoriItem[]> {
+  const reqOpts = background
+    ? { silent: true, skipIdleActivity: true }
+    : undefined
   const [kategoris, menus] = await Promise.all([
-    katalogApi.getKategoriList(false),
-    katalogApi.getMenuList(undefined, false).catch(() => null),
+    katalogApi.getKategoriList(false, reqOpts),
+    katalogApi.getMenuList(undefined, false, reqOpts).catch(() => null),
   ])
   if (!Array.isArray(menus) && previousList && previousList.length > 0) {
     const prevMap = new Map(previousList.map((k) => [k.id, k.jumlahItem]))
@@ -135,7 +141,10 @@ export function KategoriPage() {
       const requestEpoch = mutationEpochRef.current
 
       try {
-        const data = await fetchKategoriWithMenuCounts(kategoriListRef.current)
+        const data = await fetchKategoriWithMenuCounts(
+          kategoriListRef.current,
+          !force
+        )
         if (!isMountedRef.current || syncId !== activeSyncIdRef.current) return
         if (!force && requestEpoch !== mutationEpochRef.current) return
 

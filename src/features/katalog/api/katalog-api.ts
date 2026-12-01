@@ -10,11 +10,20 @@ import type {
   UploadResponseData,
 } from '../types'
 
+interface KatalogRequestOptions {
+  silent?: boolean
+  skipIdleActivity?: boolean
+}
+
 export const katalogApi = {
   // --- KATEGORI ---
-  async getKategoriList(hanyaAktif = false): Promise<KategoriItem[]> {
+  async getKategoriList(
+    hanyaAktif = false,
+    requestOptions?: KatalogRequestOptions
+  ): Promise<KategoriItem[]> {
     const res = await apiClient.get<ApiResponse<KategoriItem[]>>('/api/katalog/kategori', {
       params: { hanyaAktif },
+      ...(requestOptions ?? {}),
     })
     return res.data.data || []
   },
@@ -44,12 +53,17 @@ export const katalogApi = {
   },
 
   // --- MENU ---
-  async getMenuList(kategoriId?: number, hanyaAktif = false): Promise<MenuItem[]> {
+  async getMenuList(
+    kategoriId?: number,
+    hanyaAktif = false,
+    requestOptions?: KatalogRequestOptions
+  ): Promise<MenuItem[]> {
     const res = await apiClient.get<ApiResponse<MenuItem[]>>('/api/katalog/menu', {
       params: {
         kategoriId: kategoriId || undefined,
         hanyaAktif,
       },
+      ...(requestOptions ?? {}),
     })
     return res.data.data || []
   },

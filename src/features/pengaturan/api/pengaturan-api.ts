@@ -83,9 +83,13 @@ function mapTitikKasirFromBackend(dto: TitikKasirBackendDto): TitikKasir {
 
 export const pengaturanApi = {
   // --- PENGATURAN OPERASIONAL KANTIN (PRD §9.1) ---
-  async getPengaturan(): Promise<PengaturanKantin> {
+  async getPengaturan(requestOptions?: {
+    silent?: boolean
+    skipIdleActivity?: boolean
+  }): Promise<PengaturanKantin> {
     const res = await apiClient.get<ApiResponse<PengaturanBackendDto>>(
-      '/api/pengaturan-kantin'
+      '/api/pengaturan-kantin',
+      requestOptions
     )
     return mapPengaturanFromBackend(res.data.data)
   },
