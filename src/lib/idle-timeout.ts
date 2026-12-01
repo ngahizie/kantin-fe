@@ -1,8 +1,8 @@
 /** Ambang peringatan sebelum auto-logout: 60 detik. */
 export const IDLE_WARNING_MS = 60_000
 
-/** Default saat backend belum mengirim nilai: 2 menit untuk uji cepat. */
-export const DEFAULT_IDLE_TIMEOUT_SECONDS = 120
+/** Default saat backend belum mengirim nilai: 15 menit setelah login. */
+export const DEFAULT_IDLE_TIMEOUT_SECONDS = 900
 
 /** Ambang gerak pointer minimum (px) agar jitter mouse tidak memicu aktivitas. */
 export const POINTER_MOVE_THRESHOLD_PX = 10
