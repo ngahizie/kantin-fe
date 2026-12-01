@@ -85,6 +85,14 @@ import { SessionHistoryModal } from './components/session-history-modal'
 import { CloseSessionModal } from './components/close-session-modal'
 import { StokMinusConfirmDialog } from './components/stok-minus-confirm-dialog'
 import { PendingTapDialog } from './components/pending-tap-dialog'
+import {
+  addOwnedPendingTapId,
+  clearOwnedPendingTapIds,
+  getOwnedPendingTapIds,
+  isPendingTapOwnedByCurrentSession,
+  removeOwnedPendingTapId,
+  shouldAutoOpenPendingTap,
+} from './pending-tap-session'
 
 type PendingRetryTransaction =
   | {
@@ -196,6 +204,7 @@ export const KasirPosPage: React.FC = () => {
   >({})
   const pendingActionLockRef = useRef(false)
   const hasAutoOpenedPendingRef = useRef(false)
+  const sesiIdRef = useRef<number | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -223,13 +232,14 @@ export const KasirPosPage: React.FC = () => {
             setSesi((prev) =>
               prev ? { ...prev, status: 'DITUTUP' } : prev
             )
-            return
+            return null
           }
           throw openErr
         }
       }
 
       setSesi(currentSesi)
+      sesiIdRef.current = currentSesi?.id ?? null
       setSessionClosedOverride(currentSesi?.status === 'DITUTUP')
 
       if (currentSesi?.id) {
@@ -246,8 +256,10 @@ export const KasirPosPage: React.FC = () => {
         setRekapSesi(rekap)
         setTransactions(trxList)
       }
+      return currentSesi
     } catch {
       // Gagal memuat sesi kasir
+      return null
     } finally {
       setIsHistoryLoading(false)
     }
@@ -255,8 +267,9 @@ export const KasirPosPage: React.FC = () => {
 
   const handleSessionClosed = useCallback(
     (closedSesi?: SesiKasirData) => {
-      // Kosongkan keranjang saat sesi kasir ditutup
+      // Kosongkan keranjang & penanda pending milik sesi saat sesi kasir ditutup
       clearCart()
+      clearOwnedPendingTapIds()
       setSessionClosedOverride(true)
       if (closedSesi) {
         setSesi((prev) => ({
@@ -291,24 +304,41 @@ export const KasirPosPage: React.FC = () => {
     }
   }, [fetchPengaturan, fetchTitikKasir])
 
-  // Muat daftar tap yang masih menunggu konfirmasi petugas (Issue #220)
-  const loadPendingTaps = useCallback(async (autoOpenIfPresent = false) => {
-    try {
-      const list = await kasirApi.getTapMenunggu()
-      setPendingTaps(list)
-      if (
-        autoOpenIfPresent &&
-        list.length > 0 &&
-        !hasAutoOpenedPendingRef.current
-      ) {
-        hasAutoOpenedPendingRef.current = true
-        setPendingTapError(null)
-        setPendingTapDialogOpen(true)
+  // Muat daftar tap yang masih menunggu konfirmasi petugas (Issue #220 & #262)
+  const loadPendingTaps = useCallback(
+    async (autoOpenIfPresent = false, sesiIdOverride?: number | null) => {
+      try {
+        const list = await kasirApi.getTapMenunggu()
+        setPendingTaps(list)
+        if (!autoOpenIfPresent || hasAutoOpenedPendingRef.current) return
+
+        const currentSesiId =
+          sesiIdOverride !== undefined ? sesiIdOverride : sesiIdRef.current
+        const currentUserId = useAuthStore.getState().auth.user?.userId ?? null
+        const ownedPendingIds = getOwnedPendingTapIds(
+          currentUserId,
+          currentSesiId
+        )
+
+        const adaMilikSesiIni = list.some((tap) =>
+          shouldAutoOpenPendingTap(tap, {
+            ownedPendingIds,
+            currentSesiId,
+            currentUserId,
+          })
+        )
+
+        if (adaMilikSesiIni) {
+          hasAutoOpenedPendingRef.current = true
+          setPendingTapError(null)
+          setPendingTapDialogOpen(true)
+        }
+      } catch {
+        // Abaikan bila endpoint belum siap / offline
       }
-    } catch {
-      // Abaikan bila endpoint belum siap / offline
-    }
-  }, [])
+    },
+    []
+  )
 
   // Bangun payload struk dari hasil tap/konfirmasi yang sudah final
   const buildReceiptData = useCallback(
@@ -379,7 +409,8 @@ export const KasirPosPage: React.FC = () => {
           setKategoris(sortCategoriesNewestFirst(kategoriData))
           setLoading(false)
         }
-        await Promise.all([loadSesiData(), loadPendingTaps(true)])
+        const loadedSesi = await loadSesiData()
+        await loadPendingTaps(true, loadedSesi?.id ?? null)
       } catch {
         if (isMounted) {
           toast.error('Gagal memuat katalog menu atau pengaturan POS')
@@ -636,6 +667,7 @@ export const KasirPosPage: React.FC = () => {
         // Mode Konfirmasi Manual (Issue #220): backend menyimpan tap sebagai pending & belum memotong saldo/stok
         if (result.menungguKonfirmasi && result.pendingId) {
           const pId = result.pendingId
+          addOwnedPendingTapId(pId, auth.user?.userId, sesi?.id)
           setPendingCartSnapshots((prev) => ({ ...prev, [pId]: snapshotItems }))
           setPendingTaps((prev) => {
             const filtered = prev.filter((item) => item.pendingId !== pId)
@@ -699,6 +731,7 @@ export const KasirPosPage: React.FC = () => {
       items,
       isProcessing,
       activeTitikKasirId,
+      auth.user,
       sesi,
       confirmedAlasanStokMinus,
       buildReceiptData,
@@ -727,6 +760,7 @@ export const KasirPosPage: React.FC = () => {
             subtotal: it.subtotal,
           }))
 
+        removeOwnedPendingTapId(pendingId)
         setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
         setPendingCartSnapshots((prev) => {
           const next = { ...prev }
@@ -768,6 +802,7 @@ export const KasirPosPage: React.FC = () => {
           : sanitizeKasirErrorMessage(rawMsg, 'Gagal mengonfirmasi transaksi')
 
         if (isStaleOrCancelled) {
+          removeOwnedPendingTapId(pendingId)
           setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
           setPendingCartSnapshots((prev) => {
             const next = { ...prev }
@@ -807,6 +842,7 @@ export const KasirPosPage: React.FC = () => {
 
       try {
         await kasirApi.batalTap(pendingId)
+        removeOwnedPendingTapId(pendingId)
         setPendingTaps((prev) => {
           const remaining = prev.filter((item) => item.pendingId !== pendingId)
           if (remaining.length === 0) {
@@ -849,6 +885,7 @@ export const KasirPosPage: React.FC = () => {
             )
 
         if (isStale) {
+          removeOwnedPendingTapId(pendingId)
           setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
           setPendingCartSnapshots((prev) => {
             const next = { ...prev }
@@ -1660,6 +1697,14 @@ export const KasirPosPage: React.FC = () => {
         onCancel={handleCancelPendingTap}
         isSubmitting={isPendingActionProcessing}
         errorMessage={pendingTapError}
+        isOtherSession={Boolean(
+          pendingTaps[0] &&
+            !isPendingTapOwnedByCurrentSession(pendingTaps[0], {
+              ownedPendingIds: getOwnedPendingTapIds(auth.user?.userId, sesi?.id),
+              currentSesiId: sesi?.id,
+              currentUserId: auth.user?.userId,
+            })
+        )}
       />
 
       {/* Modal Error Transaksi Ditolak / Server Sibuk (BE #449) */}

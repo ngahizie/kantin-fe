@@ -179,6 +179,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem(ACCESS_TOKEN_STORAGE)
           sessionStorage.removeItem(AUTH_USER_STORAGE)
+          sessionStorage.removeItem('kantin_kasir_owned_pending_taps')
         }
         resetRoleMismatchWarning()
         syncRoleStoreFromUser(null)
