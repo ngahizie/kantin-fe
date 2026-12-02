@@ -32,16 +32,10 @@ const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
 ]
 
 /**
- * Auto-logout idle untuk semua peran.
+ * Hitung dan simpan sisa detik sesi idle ke `useIdleDialogStore`.
  *
- * Timer mulai ketika layout terautentikasi dipasang, yaitu setelah pengguna
- * berhasil masuk. Sebelum login tidak ada sesi yang dihitung sebagai idle.
- *
- * Aktivitas pengguna (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
- * dan request API nyata dari interaksi pengguna) memperbarui `lastActivityAt`
- * dan mengirim heartbeat ke `/api/auth/me` maksimal 1x per 30 detik.
- * Perubahan visibilitas tab (`visibilitychange`) hanya memverifikasi sesi ke server
- * tanpa mereset countdown idle.
+ * @param aktivitasMs cap waktu aktivitas terakhir (epoch ms)
+ * @param nowMs cap waktu sekarang (epoch ms)
  */
 function syncIdleCountdown(aktivitasMs: number, nowMs: number): void {
   const idleDetik =
@@ -53,6 +47,18 @@ function syncIdleCountdown(aktivitasMs: number, nowMs: number): void {
   useIdleDialogStore.getState().setRemainingSeconds(sisaDetik)
 }
 
+/**
+ * Auto-logout idle untuk semua peran.
+ *
+ * Timer mulai ketika layout terautentikasi dipasang, yaitu setelah pengguna
+ * berhasil masuk. Sebelum login tidak ada sesi yang dihitung sebagai idle.
+ *
+ * Aktivitas pengguna (klik, ketik, gerak cursor >= 10px, sentuh, scroll/wheel,
+ * dan request API nyata dari interaksi pengguna) memperbarui `lastActivityAt`
+ * dan mengirim heartbeat ke `/api/auth/me` maksimal 1x per 30 detik.
+ * Perubahan visibilitas tab (`visibilitychange`) hanya memverifikasi sesi ke server
+ * tanpa mereset countdown idle.
+ */
 export function useIdleTimeout() {
   const aktivitasTerakhir = useRef(0)
   const heartbeatTerakhir = useRef(0)
