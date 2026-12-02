@@ -113,6 +113,13 @@ apiClient.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    if (config.headers) {
+      if (config.skipIdleActivity) {
+        config.headers['X-Background-Poll'] = 'true'
+      } else {
+        delete config.headers['X-Background-Poll']
+      }
+    }
     if (!shouldSkipIdleActivity(config) && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(API_ACTIVITY_EVENT))
     }
