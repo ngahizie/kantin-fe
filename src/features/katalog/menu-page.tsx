@@ -42,6 +42,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
+import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { formatRupiah, formatNumber, formatStokDisplay } from '@/lib/formatters'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
@@ -101,10 +102,13 @@ function MenuThumbnail({ fotoUrl, nama }: { fotoUrl?: string | null; nama: strin
   )
 }
 
-async function fetchKatalogData() {
+async function fetchKatalogData(background = false) {
+  const reqOpts = background
+    ? { silent: true, skipIdleActivity: true }
+    : undefined
   const [menus, categories] = await Promise.all([
-    katalogApi.getMenuList(undefined, false),
-    katalogApi.getKategoriList(false),
+    katalogApi.getMenuList(undefined, false, reqOpts),
+    katalogApi.getKategoriList(false, reqOpts),
   ])
   return {
     menus: sortMenusNewestFirst(menus),
@@ -187,7 +191,10 @@ export function MenuPage() {
         typeof document !== 'undefined' && document.visibilityState === 'hidden'
       if (
         !force &&
-        (isAutoRefreshPausedRef.current || hiddenNow || inFlightCountRef.current > 0)
+        (useIdleDialogStore.getState().open ||
+          isAutoRefreshPausedRef.current ||
+          hiddenNow ||
+          inFlightCountRef.current > 0)
       ) {
         return
       }
@@ -200,7 +207,7 @@ export function MenuPage() {
       let succeeded = false
 
       try {
-        const { menus, categories } = await fetchKatalogData()
+        const { menus, categories } = await fetchKatalogData(!force)
         if (!isMountedRef.current || syncId !== activeSyncIdRef.current) return
         if (!force && requestEpoch !== mutationEpochRef.current) return
 

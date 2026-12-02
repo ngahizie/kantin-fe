@@ -3,7 +3,12 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { toast } from 'sonner'
 import { IdleTimeoutDialog } from '@/components/idle-timeout-dialog'
-import { idleRedirect } from '@/lib/idle-timeout'
+import {
+  clearSharedIdleActivityAt,
+  IDLE_LAST_ACTIVITY_STORAGE_KEY,
+  idleRedirect,
+  writeSharedIdleActivityAt,
+} from '@/lib/idle-timeout'
 import { useAuthStore } from '@/stores/auth-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
@@ -36,6 +41,7 @@ describe('useIdleTimeout (Issue #236)', () => {
     vi.restoreAllMocks()
 
     assignSpy = vi.spyOn(idleRedirect, 'toSignIn').mockImplementation(() => {})
+    clearSharedIdleActivityAt()
     useIdleDialogStore.getState().closeDialog()
 
     const { auth } = useAuthStore.getState()
@@ -71,6 +77,7 @@ describe('useIdleTimeout (Issue #236)', () => {
   })
 
   afterEach(() => {
+    clearSharedIdleActivityAt()
     useIdleDialogStore.getState().closeDialog()
     vi.useRealTimers()
     vi.restoreAllMocks()
@@ -323,5 +330,34 @@ describe('useIdleTimeout (Issue #236)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Masuk Kembali' }))
     expect(useIdleDialogStore.getState().open).toBe(false)
     expect(assignSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('aktivitas dari tab lain via localStorage menunda logout di tab yang diam sehingga tidak memutus sesi aktif tab lain', async () => {
+    await render(<IdleHarness />)
+
+    // Tab ini diam selama 115 detik (mendekati batas 120 detik)
+    await vi.advanceTimersByTimeAsync(115_000)
+    expect(useAuthStore.getState().auth.isAuthenticated()).toBe(true)
+
+    // Simulasikan aktivitas pengguna di tab lain pada detik ke-115
+    const aktivitasTabLain = Date.now()
+    writeSharedIdleActivityAt(aktivitasTabLain)
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: IDLE_LAST_ACTIVITY_STORAGE_KEY,
+        newValue: String(aktivitasTabLain),
+      })
+    )
+
+    // Majukan 10 detik (total 125 detik di tab diam, tapi baru 10 detik sejak aktivitas tab lain)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(useAuthStore.getState().auth.isAuthenticated()).toBe(true)
+    expect(useIdleDialogStore.getState().open).toBe(false)
+    expect(assignSpy).not.toHaveBeenCalled()
+
+    // Setelah benar-benar 120 detik tanpa aktivitas di semua tab, barulah dialog timeout muncul
+    await vi.advanceTimersByTimeAsync(110_000)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(useAuthStore.getState().auth.accessToken).toBe('')
   })
 })

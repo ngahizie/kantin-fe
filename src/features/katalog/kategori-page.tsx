@@ -134,8 +134,11 @@ export function KategoriPage() {
 
   // Sinkronisasi latar belakang & pasca-mutasi tanpa mengganggu tampilan tabel dengan loading penuh
   const syncKategori = useCallback(
-    async (force = false) => {
-      if (!force && (useIdleDialogStore.getState().open || inFlightCountRef.current > 0)) {
+    async (force = false, background = !force) => {
+      if (background && useIdleDialogStore.getState().open) {
+        return
+      }
+      if (!force && inFlightCountRef.current > 0) {
         return
       }
 
@@ -146,7 +149,7 @@ export function KategoriPage() {
       try {
         const data = await fetchKategoriWithMenuCounts(
           kategoriListRef.current,
-          !force
+          background
         )
         if (!isMountedRef.current || syncId !== activeSyncIdRef.current) return
         if (!force && requestEpoch !== mutationEpochRef.current) return
@@ -242,7 +245,7 @@ export function KategoriPage() {
   useEffect(() => {
     return subscribeKategoriChanges(() => {
       mutationEpochRef.current += 1
-      void syncKategori(true)
+      void syncKategori(true, true)
     }, syncSourceId)
   }, [syncKategori, syncSourceId])
 
