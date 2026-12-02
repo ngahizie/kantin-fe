@@ -10,6 +10,40 @@ export const POINTER_MOVE_THRESHOLD_PX = 10
 /** Event internal saat ada request API non-heartbeat yang menandakan aplikasi aktif. */
 export const API_ACTIVITY_EVENT = 'kantin:api-activity'
 
+/** Kunci localStorage untuk menyinkronkan waktu aktivitas terakhir antar tab. */
+export const IDLE_LAST_ACTIVITY_STORAGE_KEY = 'kantin_idle_last_activity_at'
+
+export function readSharedIdleActivityAt(): number | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(IDLE_LAST_ACTIVITY_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+export function writeSharedIdleActivityAt(timestampMs: number): void {
+  if (typeof localStorage === 'undefined') return
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return
+  try {
+    localStorage.setItem(IDLE_LAST_ACTIVITY_STORAGE_KEY, String(timestampMs))
+  } catch {
+    // Abaikan error storage quota / private mode
+  }
+}
+
+export function clearSharedIdleActivityAt(): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.removeItem(IDLE_LAST_ACTIVITY_STORAGE_KEY)
+  } catch {
+    // Abaikan error storage
+  }
+}
+
 export const idleRedirect = {
   toSignIn: () => {
     window.location.assign('/sign-in')

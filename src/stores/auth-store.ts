@@ -3,7 +3,10 @@ import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import apiClient from '@/lib/api-client'
-import { DEFAULT_IDLE_TIMEOUT_SECONDS } from '@/lib/idle-timeout'
+import {
+  clearSharedIdleActivityAt,
+  DEFAULT_IDLE_TIMEOUT_SECONDS,
+} from '@/lib/idle-timeout'
 import { PENDING_TAP_SESSION_KEY } from '@/features/kasir/pending-tap-session'
 import {
   resetRoleMismatchWarning,
@@ -177,6 +180,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         removeCookie(ACCESS_TOKEN_COOKIE)
         localStorage.removeItem(ACCESS_TOKEN_STORAGE)
         localStorage.removeItem(AUTH_USER_STORAGE)
+        clearSharedIdleActivityAt()
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem(ACCESS_TOKEN_STORAGE)
           sessionStorage.removeItem(AUTH_USER_STORAGE)

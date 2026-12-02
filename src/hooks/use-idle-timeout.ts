@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import {
   API_ACTIVITY_EVENT,
+  IDLE_LAST_ACTIVITY_STORAGE_KEY,
+  readSharedIdleActivityAt,
   shouldCountPointerMove,
   statusIdle,
+  writeSharedIdleActivityAt,
   type PointerPosition,
 } from '@/lib/idle-timeout'
 import { useAuthStore } from '@/stores/auth-store'
@@ -14,6 +17,8 @@ import {
 
 /** Jarak minimum dua heartbeat aktivitas ke server. */
 const HEARTBEAT_THROTTLE_MS = 30_000
+/** Jarak minimum penulisan aktivitas bersama ke localStorage antar tab. */
+const SHARED_ACTIVITY_SYNC_THROTTLE_MS = 1_000
 /** Tiap berapa ms status idle dihitung (1 detik untuk presisi batas). */
 const CEK_INTERVAL_MS = 1_000
 
@@ -40,6 +45,7 @@ const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
 export function useIdleTimeout() {
   const aktivitasTerakhir = useRef(0)
   const heartbeatTerakhir = useRef(0)
+  const sharedWriteTerakhir = useRef(0)
   const sudahPeringatan = useRef(false)
   const sudahExpired = useRef(false)
   const posisiPointerTerakhir = useRef<PointerPosition | null>(null)
@@ -50,6 +56,10 @@ export function useIdleTimeout() {
     aktivitasTerakhir.current = sekarang
     sudahPeringatan.current = false
     sudahExpired.current = false
+    if (sekarang - sharedWriteTerakhir.current >= SHARED_ACTIVITY_SYNC_THROTTLE_MS) {
+      sharedWriteTerakhir.current = sekarang
+      writeSharedIdleActivityAt(sekarang)
+    }
     if (!kirimHeartbeat) return
     if (sekarang - heartbeatTerakhir.current < HEARTBEAT_THROTTLE_MS) return
     heartbeatTerakhir.current = sekarang
@@ -59,7 +69,10 @@ export function useIdleTimeout() {
   }, [])
 
   useEffect(() => {
-    aktivitasTerakhir.current = Date.now()
+    const awal = Date.now()
+    aktivitasTerakhir.current = awal
+    sharedWriteTerakhir.current = awal
+    writeSharedIdleActivityAt(awal)
     sudahPeringatan.current = false
     sudahExpired.current = false
 
@@ -101,12 +114,34 @@ export function useIdleTimeout() {
     }
     document.addEventListener('visibilitychange', saatTerlihat)
 
+    const sinkronkanDariShared = (candidateMs: number | null, nowMs: number) => {
+      if (
+        candidateMs &&
+        candidateMs > aktivitasTerakhir.current &&
+        candidateMs <= nowMs + 5_000
+      ) {
+        aktivitasTerakhir.current = Math.min(candidateMs, nowMs)
+        sudahPeringatan.current = false
+        sudahExpired.current = false
+      }
+    }
+
+    const handleStorageActivity = (e: StorageEvent) => {
+      if (e.key !== IDLE_LAST_ACTIVITY_STORAGE_KEY || !e.newValue) return
+      if (useIdleDialogStore.getState().open) return
+      const sharedAt = Number(e.newValue)
+      if (!Number.isFinite(sharedAt)) return
+      sinkronkanDariShared(sharedAt, Date.now())
+    }
+    window.addEventListener('storage', handleStorageActivity)
+
     const timer = window.setInterval(() => {
       if (sudahExpired.current) return
       if (typeof useAuthStore.getState !== 'function') return
       const { auth } = useAuthStore.getState()
       if (!auth.isAuthenticated()) return
       const now = Date.now()
+      sinkronkanDariShared(readSharedIdleActivityAt(), now)
       const batasMs = Math.max(1, auth.idleTimeoutSeconds) * 1000
       const status = statusIdle(aktivitasTerakhir.current, now, batasMs)
 
@@ -143,6 +178,7 @@ export function useIdleTimeout() {
       window.removeEventListener('scroll', handleEventBiasa, { capture: true })
       window.removeEventListener(API_ACTIVITY_EVENT, handleApiActivity)
       document.removeEventListener('visibilitychange', saatTerlihat)
+      window.removeEventListener('storage', handleStorageActivity)
       window.clearInterval(timer)
     }
   }, [catatAktivitas])

@@ -477,8 +477,8 @@ export const KasirPosPage: React.FC = () => {
   // Sinkronisasi otomatis saat ada pembaruan pengaturan kantin dari tab lain
   useEffect(() => {
     const unsubscribe = subscribeKatalogChanges((evt) => {
-      if (evt.reason === 'kasir') {
-        void fetchPengaturan()
+      if (evt.reason === 'kasir' && !useIdleDialogStore.getState().open) {
+        void fetchPengaturan({ silent: true, skipIdleActivity: true })
       }
     })
     return () => unsubscribe()

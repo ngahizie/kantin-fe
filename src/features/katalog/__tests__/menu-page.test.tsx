@@ -140,6 +140,10 @@ describe('MenuPage — Auto-Refresh Event-Driven (Hanya Saat Ada Perubahan)', ()
 
       await expect.element(screen.getByText('Soto Ayam Baru')).toBeInTheDocument()
       expect(getMenuSpy).toHaveBeenCalledTimes(2)
+      expect(getMenuSpy).toHaveBeenNthCalledWith(2, undefined, false, {
+        silent: true,
+        skipIdleActivity: true,
+      })
     } finally {
       remoteChannel.close()
     }
@@ -328,6 +332,10 @@ describe('MenuPage — Auto-Refresh Event-Driven (Hanya Saat Ada Perubahan)', ()
 
       await expect.element(screen.getByText('Soto Ayam Baru')).toBeInTheDocument()
       expect(getMenuSpy).toHaveBeenCalledTimes(2)
+      expect(getMenuSpy).toHaveBeenNthCalledWith(2, undefined, false, {
+        silent: true,
+        skipIdleActivity: true,
+      })
     } finally {
       remoteChannel.close()
       delete (document as unknown as { visibilityState?: DocumentVisibilityState })
