@@ -4,6 +4,7 @@ import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import apiClient from '@/lib/api-client'
 import { DEFAULT_IDLE_TIMEOUT_SECONDS } from '@/lib/idle-timeout'
+import { PENDING_TAP_SESSION_KEY } from '@/features/kasir/pending-tap-session'
 import {
   resetRoleMismatchWarning,
   resolveRoleFromPeran,
@@ -179,6 +180,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem(ACCESS_TOKEN_STORAGE)
           sessionStorage.removeItem(AUTH_USER_STORAGE)
+          sessionStorage.removeItem(PENDING_TAP_SESSION_KEY)
         }
         resetRoleMismatchWarning()
         syncRoleStoreFromUser(null)

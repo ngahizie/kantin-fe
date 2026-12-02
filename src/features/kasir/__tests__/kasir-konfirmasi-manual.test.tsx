@@ -9,6 +9,7 @@ import { useCartStore } from '@/stores/use-cart-store'
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
 import { kasirApi } from '../api/kasir-api'
 import { KasirPosPage } from '../kasir-pos-page'
+import { addOwnedPendingTapId } from '../pending-tap-session'
 
 const mockMenu = {
   id: 101,
@@ -69,6 +70,7 @@ function setupBasePosMocks(konfirmasiManual = true) {
 describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     useCartStore.getState().clearCart()
     usePengaturanStore.getState().setActiveTitikKasirId(1)
   })
@@ -240,7 +242,7 @@ describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
         transaksi_id: 0,
         transaksiId: 0,
         total: 12000,
-        waktu: '2026-11-26T14:00:00Z',
+        waktu: new Date().toISOString(),
         menungguKonfirmasi: true,
         pendingId: 601,
         pembeli: {
@@ -253,10 +255,12 @@ describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
     ])
     const batalSpy = vi.spyOn(kasirApi, 'batalTap').mockResolvedValue()
 
+    // Simulasikan halaman di-refresh di tengah sesi yang sama (pendingId 601 milik sesi ini)
+    addOwnedPendingTapId(601, undefined, 10)
     useCartStore.getState().addItem(mockMenu, 1)
     const screen = await render(<KasirPosPage />)
 
-    // Saat halaman kasir dibuka ulang, pending tap dari GET /api/kasir/tap/menunggu langsung muncul
+    // Saat halaman kasir di-refresh di tengah sesi yang sama, pending tap milik sesi ini langsung muncul
     await expect.element(screen.getByText('Menunggu Konfirmasi')).toBeInTheDocument()
     await expect.element(screen.getByText('Citra Lestari')).toBeInTheDocument()
 
@@ -299,6 +303,10 @@ describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
     })
 
     const screen = await render(<KasirPosPage />)
+    await expect.element(screen.getByText('Nasi Goreng Spesial').first()).toBeInTheDocument()
+
+    const menungguBtn = screen.getByRole('button', { name: /Menunggu/i })
+    await userEvent.click(menungguBtn)
     await expect.element(screen.getByText('Dewi Kartika')).toBeInTheDocument()
 
     const confirmBtn = page.getByRole('button', { name: /^Konfirmasi$/i })
@@ -306,5 +314,40 @@ describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
 
     await expect.element(screen.getByText('Menunggu Konfirmasi')).not.toBeInTheDocument()
     await expect.element(screen.getByText('Transaksi Berhasil')).not.toBeInTheDocument()
+  })
+
+  it('regresi #262: mount halaman setelah login dengan daftar pending sesi lain tidak membuka dialog otomatis', async () => {
+    setupBasePosMocks(true)
+    vi.spyOn(kasirApi, 'getTapMenunggu').mockResolvedValue([
+      {
+        transaksi_id: 0,
+        transaksiId: 0,
+        total: 11000,
+        waktu: '',
+        menungguKonfirmasi: true,
+        pendingId: 1,
+        pembeli: {
+          nama: 'Sinta Maharani',
+          kelas: '7B',
+          sisa_saldo: null,
+          saldoSisa: null,
+        },
+      },
+    ])
+
+    const screen = await render(<KasirPosPage />)
+    await expect.element(screen.getByText('Nasi Goreng Spesial').first()).toBeInTheDocument()
+
+    // Dialog Menunggu Konfirmasi TIDAK boleh terbuka otomatis saat mount awal
+    await expect.element(screen.getByText('Menunggu Konfirmasi')).not.toBeInTheDocument()
+
+    // Tombol non-blocking di header tetap tersedia dan dapat dibuka manual
+    const menungguBtn = screen.getByRole('button', { name: /Menunggu/i })
+    await expect.element(menungguBtn).toBeInTheDocument()
+    await userEvent.click(menungguBtn)
+
+    await expect.element(screen.getByText('Menunggu Konfirmasi')).toBeInTheDocument()
+    await expect.element(screen.getByText('Sinta Maharani')).toBeInTheDocument()
+    await expect.element(screen.getByText('Waktu tidak tersedia')).toBeInTheDocument()
   })
 })

@@ -7,7 +7,7 @@ import {
   Loader2,
   AlertTriangle,
 } from 'lucide-react'
-import { formatRupiah } from '@/lib/formatters'
+import { formatDateTime, formatRupiah } from '@/lib/formatters'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,7 @@ interface PendingTapDialogProps {
   onCancel: (pendingId: number) => Promise<void>
   isSubmitting?: boolean
   errorMessage?: string | null
+  isOtherSession?: boolean
 }
 
 export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
@@ -39,6 +40,7 @@ export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
   onCancel,
   isSubmitting = false,
   errorMessage = null,
+  isOtherSession = false,
 }) => {
   const currentTap = pendingTaps[0] ?? null
   if (!currentTap || !currentTap.pendingId) return null
@@ -48,6 +50,10 @@ export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
   const namaPembeli = pembeli?.nama || 'Pembeli'
   const kelasPembeli = pembeli?.kelas || null
   const fotoUrl = pembeli?.fotoUrl || pembeli?.foto_url || null
+  const waktuLabel =
+    currentTap.waktu && !Number.isNaN(Date.parse(currentTap.waktu))
+      ? formatDateTime(currentTap.waktu)
+      : 'Waktu tidak tersedia'
 
   return (
     <Dialog
@@ -117,6 +123,10 @@ export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
                 Saldo Belum Dipotong
               </Badge>
             </div>
+            <div className='flex items-center justify-between text-xs'>
+              <span className='text-muted-foreground'>Waktu Tap:</span>
+              <span className='font-medium text-foreground'>{waktuLabel}</span>
+            </div>
             <div className='flex items-center justify-between border-t border-border pt-2 text-base font-bold'>
               <span className='text-foreground'>Total Tagihan:</span>
               <span className='tabular-nums text-primary'>
@@ -124,6 +134,16 @@ export const PendingTapDialog: React.FC<PendingTapDialogProps> = ({
               </span>
             </div>
           </div>
+
+          {isOtherSession && (
+            <div className='flex w-full items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300'>
+              <AlertTriangle className='mt-0.5 h-4 w-4 shrink-0' />
+              <span>
+                Transaksi ini berasal dari sesi atau perangkat lain sebelumnya.
+                Pastikan waktu tap sesuai sebelum mengonfirmasi.
+              </span>
+            </div>
+          )}
 
           {errorMessage && (
             <div

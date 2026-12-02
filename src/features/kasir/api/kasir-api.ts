@@ -109,6 +109,23 @@ function mapTapResponse(
     raw.menungguKonfirmasi ?? raw.menunggu_konfirmasi
   )
 
+  const rawSesiId =
+    raw.sesiId ?? raw.sesi_id ?? raw.sesiKasirId ?? raw.sesi_kasir_id
+  const sesiId =
+    rawSesiId !== undefined && rawSesiId !== null ? Number(rawSesiId) : null
+
+  const rawKasirId =
+    raw.kasirId ?? raw.kasir_id ?? raw.petugasId ?? raw.petugas_id
+  const kasirId =
+    rawKasirId !== undefined && rawKasirId !== null ? rawKasirId : null
+
+  const rawWaktu = raw.waktu ?? raw.createdAt ?? raw.created_at ?? null
+  const waktu = rawWaktu
+    ? String(rawWaktu)
+    : menungguKonfirmasi
+      ? ''
+      : new Date().toISOString()
+
   return {
     transaksi_id: Number(raw.transaksi_id || raw.transaksiId || 0),
     transaksiId: Number(raw.transaksiId || raw.transaksi_id || 0),
@@ -127,10 +144,12 @@ function mapTapResponse(
     metodeBayar: resMetodeBayar,
     uangDiterima: resUangDiterima,
     kembalian: resKembalian,
-    waktu: raw.waktu || new Date().toISOString(),
+    waktu,
     pembeli,
     menungguKonfirmasi,
     pendingId,
+    sesiId,
+    kasirId,
   }
 }
 

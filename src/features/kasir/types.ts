@@ -129,6 +129,8 @@ export interface TapTransaksiData {
   pembeli: TapBuyerInfo
   menungguKonfirmasi?: boolean
   pendingId?: number | null
+  sesiId?: number | null
+  kasirId?: string | number | null
 }
 
 export interface ReceiptLineItem {
