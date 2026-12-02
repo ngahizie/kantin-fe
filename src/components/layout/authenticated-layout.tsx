@@ -6,6 +6,7 @@ import { SearchProvider } from '@/context/search-provider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Sidebar } from '@/components/shared/sidebar'
 import { SkipToMain } from '@/components/skip-to-main'
+import { CanteenPatternBackground } from '@/components/shared/canteen-decorations'
 import { useIdleTimeout } from '@/hooks/use-idle-timeout'
 
 type AuthenticatedLayoutProps = {
@@ -24,7 +25,7 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
           <SidebarInset
             className={cn(
               // Set content container, so we can use container queries
-              '@container/content',
+              '@container/content relative overflow-x-clip',
 
               // If layout is fixed, set the height
               // to 100svh to prevent overflow
@@ -35,7 +36,10 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
               'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
             )}
           >
-            {children ?? <Outlet />}
+            <CanteenPatternBackground variant='default' className='z-0' />
+            <div className='relative z-10 flex flex-1 flex-col'>
+              {children ?? <Outlet />}
+            </div>
           </SidebarInset>
         </SidebarProvider>
       </LayoutProvider>

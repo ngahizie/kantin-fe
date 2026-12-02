@@ -1,5 +1,6 @@
 import { UtensilsCrossed, Utensils } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
+import { CanteenPatternBackground } from '@/components/shared/canteen-decorations'
 import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
@@ -7,12 +8,8 @@ export function SignIn() {
     <div className='relative min-h-screen w-full flex bg-background text-foreground overflow-hidden'>
       {/* SISI KIRI: CREATIVE (Hero Ilustrasi Kantin) */}
       <div className='relative hidden w-1/2 lg:flex flex-col justify-between overflow-hidden bg-muted/30 border-r border-border'>
-        {/* Subtle Grid Background */}
-        <div className='absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none' />
-
-        {/* Backdrop decorative circles */}
-        <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] rounded-full border border-border/50 z-0' />
-        <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] rounded-full border border-border/70 z-0 border-dashed' />
+        {/* Watermark Doodle Kantin & Kasir Cashless */}
+        <CanteenPatternBackground variant='rich' />
 
         {/* Content */}
         <div className='relative z-10 flex flex-col h-full w-full'>
@@ -102,8 +99,9 @@ export function SignIn() {
       </div>
 
       {/* SISI KANAN: FORM LOGIN */}
-      <div className='w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12'>
-        <div className='mx-auto flex w-full max-w-[420px] flex-col justify-center space-y-8'>
+      <div className='relative w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 overflow-hidden'>
+        <CanteenPatternBackground variant='subtle' />
+        <div className='relative z-10 mx-auto flex w-full max-w-[420px] flex-col justify-center space-y-8'>
           <div className='flex flex-col space-y-2 text-center lg:text-left'>
             <div className='lg:hidden mx-auto mb-6 flex items-center justify-center h-10 w-[160px]'>
               <img

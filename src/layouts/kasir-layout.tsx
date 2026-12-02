@@ -14,6 +14,10 @@ import { useRoleStore } from '@/stores/use-role-store'
 import { IdleTimerBadge } from '@/components/idle-timer-badge'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { ThemeSwitch } from '@/components/theme-switch'
+import {
+  CanteenPatternBackground,
+  CanteenTopAccent,
+} from '@/components/shared/canteen-decorations'
 import useDialogState from '@/hooks/use-dialog-state'
 import { useIdleTimeout } from '@/hooks/use-idle-timeout'
 
@@ -74,6 +78,9 @@ export function KasirLayout() {
           <span>Offline - Transaksi kasir tidak tersedia sampai koneksi pulih</span>
         </div>
       )}
+
+      {/* Strip aksen struk/kasir tipis di puncak terminal POS */}
+      <CanteenTopAccent variant='receipt' />
 
       {/* Top Header Kasir POS */}
       <header className='flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4'>
@@ -144,7 +151,10 @@ export function KasirLayout() {
 
       {/* Main Content Kasir */}
       <main className='relative flex-1 overflow-hidden bg-background'>
-        <Outlet />
+        <CanteenPatternBackground variant='subtle' className='z-0' />
+        <div className='relative z-10 h-full w-full'>
+          <Outlet />
+        </div>
       </main>
 
       {/* Dialog Konfirmasi Keluar */}

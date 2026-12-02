@@ -4,7 +4,6 @@ import {
   Camera,
   Loader2,
   Plus,
-  ScanBarcode,
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -289,7 +288,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
         <DialogContent className='max-h-[90dvh] overflow-x-hidden overflow-y-auto overscroll-contain sm:max-w-3xl'>
           <DialogHeader className='min-w-0'>
             <DialogTitle className='flex items-center gap-2'>
-              <ScanBarcode className='size-5 shrink-0 text-primary' />
+              <Barcode className='size-5 shrink-0 text-primary' />
               <span>Mutasi Stok Batch (Scan Barcode)</span>
             </DialogTitle>
             <DialogDescription>

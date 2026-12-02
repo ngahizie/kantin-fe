@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { CanteenPatternBackground } from '@/components/shared/canteen-decorations'
 import { useRobotsNoindex } from '@/hooks/useRobotsNoindex'
 
 type GeneralErrorProps = React.HTMLAttributes<HTMLDivElement> & {
@@ -40,8 +41,9 @@ export function GeneralError({
   const errorStack = isDev && error instanceof Error ? error.stack : null
 
   return (
-    <div className={cn('h-svh w-full bg-background text-foreground', className)}>
-      <div className='m-auto flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center'>
+    <div className={cn('relative h-svh w-full overflow-hidden bg-background text-foreground', className)}>
+      <CanteenPatternBackground variant='rich' />
+      <div className='relative z-10 m-auto flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center'>
         {!minimal && (
           <h1 className='text-[7rem] leading-tight font-bold tabular-nums'>500</h1>
         )}

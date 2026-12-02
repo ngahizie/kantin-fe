@@ -10,6 +10,7 @@ import {
   SidebarMenuSkeleton,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { CanteenPatternBackground } from '@/components/shared/canteen-decorations'
 import { useLayout } from '@/context/layout-provider'
 import { useRoleStore } from '@/stores/use-role-store'
 import { sidebarData } from '@/components/layout/data/sidebar-data'
@@ -40,8 +41,11 @@ export function Sidebar({ className }: SidebarProps) {
 
   return (
     <ShadcnSidebar collapsible={collapsible} variant={variant} className={className}>
-      <SidebarHeader className='h-[65px] justify-center has-border border-b border-sidebar-border'>
-        <TeamSwitcher teams={teams} />
+      <SidebarHeader className='relative h-[65px] justify-center overflow-hidden has-border border-b border-sidebar-border'>
+        <CanteenPatternBackground variant='subtle' />
+        <div className='relative z-10'>
+          <TeamSwitcher teams={teams} />
+        </div>
       </SidebarHeader>
 
       <SidebarContent>

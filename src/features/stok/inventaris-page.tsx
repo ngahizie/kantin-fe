@@ -10,7 +10,6 @@ import {
   XCircle,
   Loader2,
   Barcode,
-  ScanBarcode,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
@@ -325,7 +324,7 @@ export function InventarisPage() {
                 data-testid='btn-inventaris-batch-scan'
                 className='gap-1.5 font-semibold'
               >
-                <ScanBarcode className='size-4 text-primary' />
+                <Barcode className='size-4 text-primary' />
                 <span>Mutasi Stok (Scan Barcode)</span>
               </Button>
             )}
