@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import {
-  CanteenEmptyIllustration,
   CanteenPatternBackground,
   CanteenTopAccent,
-  type CanteenIllustrationVariant,
 } from './canteen-decorations'
 
 describe('CanteenDecorations', () => {
@@ -54,33 +52,5 @@ describe('CanteenDecorations', () => {
     expect(accents[0]?.getAttribute('aria-hidden')).toBe('true')
     expect(accents[1]?.className).toContain('border-dashed')
     expect(accents[1]?.className).toContain('print:hidden')
-  })
-
-  it('merender CanteenEmptyIllustration untuk semua varian dengan aman', async () => {
-    const variants: CanteenIllustrationVariant[] = [
-      'empty',
-      'receipt',
-      'forbidden',
-      'not-found',
-      'error',
-    ]
-
-    const screen = await render(
-      <>
-        {variants.map((variant) => (
-          <CanteenEmptyIllustration key={variant} variant={variant} />
-        ))}
-      </>
-    )
-
-    const items = Array.from(
-      screen.container.querySelectorAll('[data-slot="canteen-illustration"]')
-    )
-    expect(items).toHaveLength(variants.length)
-    items.forEach((el, idx) => {
-      expect(el.getAttribute('aria-hidden')).toBe('true')
-      expect(el.getAttribute('data-variant')).toBe(variants[idx])
-      expect(el.querySelector('svg')).not.toBeNull()
-    })
   })
 })
