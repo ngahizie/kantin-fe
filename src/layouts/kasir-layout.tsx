@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth-store'
 import { useRoleStore } from '@/stores/use-role-store'
+import { IdleTimerBadge } from '@/components/idle-timer-badge'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { ThemeSwitch } from '@/components/theme-switch'
 import useDialogState from '@/hooks/use-dialog-state'
@@ -96,6 +97,8 @@ export function KasirLayout() {
 
         {/* Sisi Kanan: Status & Navigasi Cepat */}
         <div className='flex items-center gap-2'>
+          <IdleTimerBadge />
+
           {/* Tombol Fullscreen */}
           <Button
             variant='ghost'

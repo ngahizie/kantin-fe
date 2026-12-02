@@ -14,14 +14,17 @@ interface IdleDialogState {
   open: boolean
   holderName: string
   roleLabel: string
+  remainingSeconds: number | null
   openDialog: (holderName: string, roleLabel: string) => void
   closeDialog: () => void
+  setRemainingSeconds: (seconds: number | null) => void
 }
 
 export const useIdleDialogStore = create<IdleDialogState>((set) => ({
   open: false,
   holderName: 'Pengguna',
   roleLabel: getRoleLabel('admin'),
+  remainingSeconds: null,
   openDialog: (holderName, roleLabel) =>
     set((state) => {
       if (state.open) return state
@@ -37,6 +40,10 @@ export const useIdleDialogStore = create<IdleDialogState>((set) => ({
       holderName: 'Pengguna',
       roleLabel: getRoleLabel('admin'),
     }),
+  setRemainingSeconds: (seconds) =>
+    set((state) =>
+      state.remainingSeconds === seconds ? state : { remainingSeconds: seconds }
+    ),
 }))
 
 interface StoredIdleUser {
