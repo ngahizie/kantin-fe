@@ -165,4 +165,10 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  [data-slot='canteen-pattern'],
+  [data-slot='canteen-top-accent'],
+  [data-slot='canteen-illustration'] {
+    display: none !important;
+  }
 }

@@ -1,6 +1,10 @@
 import { ShieldAlert } from 'lucide-react'
 import { BackofficeHeader } from '@/components/layout/backoffice-header'
 import { Main } from '@/components/layout/main'
+import {
+  CanteenEmptyIllustration,
+  CanteenTopAccent,
+} from '@/components/shared/canteen-decorations'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRoleStore } from '@/stores/use-role-store'
 import { PengelolaDashboard } from './components/pengelola-dashboard'
@@ -44,8 +48,9 @@ export function DashboardPage() {
       default:
         return (
           <div className='flex flex-col items-center justify-center py-16 text-center space-y-4' data-testid='unauthorized-role-fallback'>
-            <div className='rounded-full bg-destructive/10 p-4 text-destructive'>
-              <ShieldAlert className='h-8 w-8' />
+            <CanteenEmptyIllustration variant='forbidden' />
+            <div className='rounded-full bg-destructive/10 p-3 text-destructive'>
+              <ShieldAlert className='h-6 w-6' />
             </div>
             <div className='space-y-2'>
               <h3 className='text-lg font-semibold tracking-tight'>Akses Tidak Dikenal</h3>
@@ -62,6 +67,7 @@ export function DashboardPage() {
     <>
       {/* Top Header Shell dengan breadcrumb, sekolah, modul status, search & profil */}
       <BackofficeHeader />
+      <CanteenTopAccent variant='line' />
 
       <Main className='space-y-6'>
         {renderDashboardByRole()}

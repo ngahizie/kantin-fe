@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
+import { UtensilsCrossed, CreditCard } from 'lucide-react'
 import {
   Sidebar as ShadcnSidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -10,6 +12,7 @@ import {
   SidebarMenuSkeleton,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { CanteenPatternBackground } from '@/components/shared/canteen-decorations'
 import { useLayout } from '@/context/layout-provider'
 import { useRoleStore } from '@/stores/use-role-store'
 import { sidebarData } from '@/components/layout/data/sidebar-data'
@@ -40,8 +43,11 @@ export function Sidebar({ className }: SidebarProps) {
 
   return (
     <ShadcnSidebar collapsible={collapsible} variant={variant} className={className}>
-      <SidebarHeader className='h-[65px] justify-center has-border border-b border-sidebar-border'>
-        <TeamSwitcher teams={teams} />
+      <SidebarHeader className='relative h-[65px] justify-center overflow-hidden has-border border-b border-sidebar-border'>
+        <CanteenPatternBackground variant='subtle' />
+        <div className='relative z-10'>
+          <TeamSwitcher teams={teams} />
+        </div>
       </SidebarHeader>
 
       <SidebarContent>
@@ -63,6 +69,19 @@ export function Sidebar({ className }: SidebarProps) {
           ))
         )}
       </SidebarContent>
+
+      <SidebarFooter className='border-t border-dashed border-sidebar-border/80 px-3 py-2.5 group-data-[collapsible=icon]:hidden print:hidden'>
+        <div
+          aria-hidden='true'
+          className='flex items-center justify-between rounded-lg bg-primary/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground select-none'
+        >
+          <span className='flex items-center gap-1.5'>
+            <UtensilsCrossed className='h-3.5 w-3.5 text-primary/70' />
+            <span>Kantin Cashless</span>
+          </span>
+          <CreditCard className='h-3.5 w-3.5 text-primary/60' />
+        </div>
+      </SidebarFooter>
 
       <SidebarRail />
     </ShadcnSidebar>
