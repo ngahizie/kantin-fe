@@ -176,21 +176,23 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
     try {
       const bgConfig = {
         url: '/api/katalog/menu',
-        headers: {},
+        headers: {} as Record<string, string>,
         silent: true,
         skipIdleActivity: true,
       } as unknown as InternalAxiosRequestConfig
       await reqFulfilled!(bgConfig)
       resFulfilled!({ config: bgConfig, data: {} } as AxiosResponse)
       expect(listener).not.toHaveBeenCalled()
+      expect(bgConfig.headers['X-Background-Poll']).toBe('true')
 
       const activeConfig = {
         url: '/api/kasir/transaksi',
-        headers: {},
+        headers: {} as Record<string, string>,
       } as unknown as InternalAxiosRequestConfig
       await reqFulfilled!(activeConfig)
       resFulfilled!({ config: activeConfig, data: {} } as AxiosResponse)
       expect(listener).toHaveBeenCalledTimes(2)
+      expect(activeConfig.headers['X-Background-Poll']).toBeUndefined()
     } finally {
       window.removeEventListener(API_ACTIVITY_EVENT, listener)
     }
