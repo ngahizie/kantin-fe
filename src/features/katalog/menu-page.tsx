@@ -14,7 +14,6 @@ import {
   Eye,
   Image as ImageIcon,
   Barcode,
-  ScanBarcode,
 } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
@@ -566,7 +565,7 @@ export function MenuPage() {
               data-testid='btn-menu-batch-scan'
               className='gap-1.5 font-semibold'
             >
-              <ScanBarcode className='size-4 text-primary' />
+              <Barcode className='size-4 text-primary' />
               Mutasi Stok (Scan Barcode)
             </Button>
             <Button size='sm' onClick={handleAdd} className='gap-1.5 font-semibold'>
