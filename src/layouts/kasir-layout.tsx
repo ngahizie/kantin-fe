@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth-store'
 import { useRoleStore } from '@/stores/use-role-store'
+import { IdleTimerBadge } from '@/components/idle-timer-badge'
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { ThemeSwitch } from '@/components/theme-switch'
 import useDialogState from '@/hooks/use-dialog-state'
@@ -75,27 +76,30 @@ export function KasirLayout() {
       )}
 
       {/* Top Header Kasir POS */}
-      <header className='flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4'>
+      <header className='flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4'>
         {/* Sisi Kiri: Branding & Titik Kasir */}
-        <div className='flex items-center gap-3'>
-          <div className='flex aspect-square size-8 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/50 p-1 dark:bg-white'>
+        <div className='flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3'>
+          <div className='flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/50 p-1 dark:bg-white'>
             <img
               src='/logo.png'
               alt='Kantin SKOOLIA'
               className='size-full object-contain'
             />
           </div>
-          <div>
-            <span className='block text-sm font-bold tracking-tight text-foreground'>SKOOLIA Kantin POS</span>
-            <p className='flex items-center gap-1 text-xs text-muted-foreground'>
-              <User className='h-3 w-3' /> Petugas: {user?.nama || 'Petugas Kasir'} (Aktif)
+          <div className='min-w-0'>
+            <span className='block truncate text-sm font-bold tracking-tight text-foreground'>SKOOLIA Kantin POS</span>
+            <p className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+              <User className='h-3 w-3 shrink-0' />
+              <span className='truncate'>Petugas: {user?.nama || 'Petugas Kasir'} (Aktif)</span>
             </p>
           </div>
         </div>
 
 
         {/* Sisi Kanan: Status & Navigasi Cepat */}
-        <div className='flex items-center gap-2'>
+        <div className='flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <IdleTimerBadge />
+
           {/* Tombol Fullscreen */}
           <Button
             variant='ghost'
