@@ -11,10 +11,6 @@ export function SignIn() {
         {/* Watermark Doodle Kantin & Kasir Cashless */}
         <CanteenPatternBackground variant='rich' />
 
-        {/* Backdrop decorative circles */}
-        <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] rounded-full border border-border/50 z-0' />
-        <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80%] h-[80%] rounded-full border border-border/70 z-0 border-dashed' />
-
         {/* Content */}
         <div className='relative z-10 flex flex-col h-full w-full'>
           {/* Top Logo */}
