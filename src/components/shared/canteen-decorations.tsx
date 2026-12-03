@@ -9,9 +9,9 @@ interface CanteenPatternBackgroundProps {
 }
 
 const PATTERN_VARIANT_CLASSES: Record<CanteenPatternVariant, string> = {
-  default: 'text-primary/[0.18] dark:text-primary/[0.16]',
-  subtle: 'text-primary/[0.12] dark:text-primary/[0.10]',
-  rich: 'text-primary/[0.24] dark:text-primary/[0.20]',
+  default: 'text-primary/[0.13] dark:text-primary/[0.11]',
+  subtle: 'text-primary/[0.08] dark:text-primary/[0.07]',
+  rich: 'text-primary/[0.18] dark:text-primary/[0.14]',
 }
 
 /**
