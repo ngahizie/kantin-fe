@@ -7,15 +7,6 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip as RechartsTooltip,
-  CartesianGrid,
-} from 'recharts'
-import {
   Card,
   CardContent,
   CardDescription,
@@ -33,11 +24,16 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DashboardStatCard } from './dashboard-stat-card'
+import {
+  DashboardBarChart,
+  DashboardChartTooltip,
+} from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
 import apiClient from '@/lib/api-client'
 import { formatTimeWithZone } from '@/lib/formatters'
 import {
+  CATEGORY_COLORS,
   formatRupiah,
   getLast7Days,
   getStatusBadgeClass,
@@ -279,87 +275,62 @@ export const AdminDashboard: React.FC = () => {
             </div>
             <div className='flex items-center gap-4 text-xs pt-2 border-t border-border'>
               <div className='flex items-center gap-1.5'>
-                <span className='size-2.5 rounded-full bg-blue-500 shrink-0' />
+                <span
+                  className='size-2.5 rounded-full shrink-0'
+                  style={{ backgroundColor: CATEGORY_COLORS[0] }}
+                />
                 <span className='font-medium text-muted-foreground'>Transaksi Sukses</span>
               </div>
               <div className='flex items-center gap-1.5'>
-                <span className='size-2.5 rounded-full bg-rose-500 shrink-0' />
+                <span
+                  className='size-2.5 rounded-full shrink-0'
+                  style={{ backgroundColor: CATEGORY_COLORS[4] }}
+                />
                 <span className='font-medium text-muted-foreground'>Pembatalan (Refund)</span>
               </div>
             </div>
           </CardHeader>
           <CardContent className='ps-1 pe-4 pb-4 pt-3'>
-            <div className='h-[310px] w-full min-h-[310px] min-w-0'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <BarChart
-                  data={weeklyActivity}
-                  maxBarSize={48}
-                  barCategoryGap='20%'
-                  margin={{ top: 10, right: 8, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray='3 3' className='stroke-border' vertical={false} />
-                  <XAxis
-                    dataKey='hari'
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={6}
+            <DashboardBarChart
+              data={weeklyActivity}
+              yAxisFormat='integer'
+              series={[
+                {
+                  dataKey: 'sukses',
+                  name: 'Transaksi Sukses',
+                  color: CATEGORY_COLORS[0],
+                },
+                {
+                  dataKey: 'batal',
+                  name: 'Pembatalan (Refund)',
+                  color: CATEGORY_COLORS[4],
+                },
+              ]}
+              renderTooltip={({ label, payload }) => {
+                const row = payload[0]?.payload as ActivityDayItem | undefined
+                if (!row) return null
+                return (
+                  <DashboardChartTooltip
+                    label={label}
+                    rows={[
+                      {
+                        label: 'Transaksi Sukses',
+                        color: CATEGORY_COLORS[0],
+                        value: `${row.sukses} Trx`,
+                      },
+                      {
+                        label: 'Pembatalan (Refund)',
+                        color: CATEGORY_COLORS[4],
+                        value: `${row.batal} Trx`,
+                        valueClassName: 'text-rose-600 dark:text-rose-400',
+                      },
+                    ]}
+                    totalLabel='Total Transaksi'
+                    totalValue={`${row.sukses + row.batal} Trx`}
                   />
-                  <YAxis
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: 'currentColor', opacity: 0.04 }}
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        const row = payload[0].payload as ActivityDayItem
-                        return (
-                          <div className='rounded-xl border border-border bg-popover/95 p-3 text-xs shadow-lg backdrop-blur-sm min-w-[190px]'>
-                            <p className='font-semibold text-foreground mb-1.5'>{label}</p>
-                            <div className='flex items-center justify-between gap-6 py-0.5 text-muted-foreground'>
-                              <span className='flex items-center gap-1.5'>
-                                <span className='size-2 rounded-full bg-blue-500' />
-                                Transaksi Sukses:
-                              </span>
-                              <span className='font-bold tabular-nums text-foreground'>
-                                {row.sukses} Trx
-                              </span>
-                            </div>
-                            <div className='flex items-center justify-between gap-6 py-0.5 text-muted-foreground'>
-                              <span className='flex items-center gap-1.5'>
-                                <span className='size-2 rounded-full bg-rose-500' />
-                                Pembatalan (Refund):
-                              </span>
-                              <span className='font-semibold tabular-nums text-rose-600 dark:text-rose-400'>
-                                {row.batal} Trx
-                              </span>
-                            </div>
-                          </div>
-                        )
-                      }
-                      return null
-                    }}
-                  />
-                  <Bar
-                    dataKey='sukses'
-                    name='sukses'
-                    fill='#3b82f6'
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey='batal'
-                    name='batal'
-                    fill='#ef4444'
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                )
+              }}
+            />
           </CardContent>
         </Card>
 

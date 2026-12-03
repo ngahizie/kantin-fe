@@ -45,6 +45,8 @@ export const CATEGORY_COLORS = [
   '#64748b', // slate
 ]
 
+export const DASHBOARD_SINGLE_BAR_COLOR = CATEGORY_COLORS[0]
+
 export const getLast7Days = () => {
   const result: { dateStr: string; label: string }[] = []
   const today = new Date()
