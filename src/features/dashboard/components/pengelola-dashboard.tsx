@@ -8,15 +8,6 @@ import {
   UtensilsCrossed,
 } from 'lucide-react'
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip as RechartsTooltip,
-  CartesianGrid,
-} from 'recharts'
-import {
   Card,
   CardContent,
   CardDescription,
@@ -33,9 +24,13 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DashboardStatCard } from './dashboard-stat-card'
+import {
+  DashboardBarChart,
+  DashboardChartTooltip,
+} from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
-import { formatTimeWithZone, formatNumber } from '@/lib/formatters'
+import { formatTimeWithZone } from '@/lib/formatters'
 import {
   formatRupiah,
   getLast7Days,
@@ -382,91 +377,46 @@ export const PengelolaDashboard: React.FC = () => {
             ) : null}
           </CardHeader>
           <CardContent className='ps-1 pe-4 pb-4 pt-3'>
-            <div className='h-[310px] w-full min-h-[310px] min-w-0'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <BarChart
-                  data={rawWeeklyData}
-                  maxBarSize={56}
-                  barCategoryGap='16%'
-                  margin={{ top: 10, right: 8, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray='3 3' className='stroke-border' vertical={false} />
-                  <XAxis
-                    dataKey='hari'
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={6}
+            <DashboardBarChart
+              data={rawWeeklyData}
+              series={chartCategories.map((cat) => ({
+                dataKey: cat.key,
+                name: cat.nama,
+                color: cat.color,
+                stackId: 'a',
+                shape: (barProps: unknown) =>
+                  renderStackedBar(
+                    barProps as {
+                      x?: number
+                      y?: number
+                      width?: number
+                      height?: number
+                      fill?: string
+                      payload?: Record<string, unknown>
+                    },
+                    cat.key,
+                    chartCategories
+                  ),
+              }))}
+              renderTooltip={({ label, payload }) => {
+                const total = payload.reduce(
+                  (sum, entry) => sum + (Number(entry.value) || 0),
+                  0
+                )
+                return (
+                  <DashboardChartTooltip
+                    label={label}
+                    rows={payload.map((entry) => ({
+                      label: entry.name || '',
+                      color: entry.color,
+                      value: formatRupiah(Number(entry.value)),
+                    }))}
+                    totalLabel='Total Penjualan'
+                    totalValue={formatRupiah(total)}
                   />
-                  <YAxis
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(value) => {
-                      if (value === 0) return 'Rp 0'
-                      if (value >= 1_000_000) {
-                        return `Rp ${formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })} jt`
-                      }
-                      return `Rp ${formatNumber(value / 1_000)} rb`
-                    }}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: 'currentColor', opacity: 0.04 }}
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        const total = payload.reduce((sum, entry) => sum + (Number(entry.value) || 0), 0)
-                        return (
-                          <div className='rounded-xl border border-border bg-popover/95 p-3 text-xs shadow-lg backdrop-blur-sm min-w-[200px]'>
-                            <p className='font-semibold text-foreground mb-2'>{label}</p>
-                            {payload.map((entry) => (
-                              <div key={entry.name} className='flex items-center justify-between gap-6 py-1'>
-                                <span className='capitalize text-muted-foreground flex items-center gap-2'>
-                                  <span className='size-2 rounded-full shrink-0' style={{ backgroundColor: entry.color }} />
-                                  {entry.name}
-                                </span>
-                                <span className='font-semibold text-foreground tabular-nums'>
-                                  {formatRupiah(Number(entry.value))}
-                                </span>
-                              </div>
-                            ))}
-                            <div className='mt-2 pt-2 border-t border-border flex items-center justify-between gap-6 font-semibold text-foreground'>
-                              <span>Total Penjualan</span>
-                              <span className='font-bold tabular-nums text-foreground'>{formatRupiah(total)}</span>
-                            </div>
-                          </div>
-                        )
-                      }
-                      return null
-                    }}
-                  />
-                  {chartCategories.map((cat) => (
-                    <Bar
-                      key={cat.key}
-                      dataKey={cat.key}
-                      name={cat.nama}
-                      stackId='a'
-                      fill={cat.color}
-                      shape={(barProps: unknown) =>
-                        renderStackedBar(
-                          barProps as {
-                            x?: number
-                            y?: number
-                            width?: number
-                            height?: number
-                            fill?: string
-                            payload?: Record<string, unknown>
-                          },
-                          cat.key,
-                          chartCategories
-                        )
-                      }
-                    />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                )
+              }}
+            />
           </CardContent>
         </Card>
 

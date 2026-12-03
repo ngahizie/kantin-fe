@@ -8,15 +8,6 @@ import {
   Plus,
 } from 'lucide-react'
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip as RechartsTooltip,
-  CartesianGrid,
-} from 'recharts'
-import {
   Card,
   CardContent,
   CardDescription,
@@ -34,10 +25,15 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { DashboardStatCard } from './dashboard-stat-card'
+import {
+  DashboardBarChart,
+  DashboardChartTooltip,
+} from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import apiClient from '@/lib/api-client'
-import { formatTimeWithZone, formatNumber } from '@/lib/formatters'
+import { formatTimeWithZone } from '@/lib/formatters'
 import {
+  DASHBOARD_SINGLE_BAR_COLOR,
   formatRupiah,
   getLast7Days,
   getStatusBadgeClass,
@@ -260,70 +256,38 @@ export const TuDashboard: React.FC = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className='ps-1 pe-4 pb-4 pt-3'>
-            <div className='h-[310px] w-full min-h-[310px] min-w-0'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <BarChart
-                  data={topupWeeklyData}
-                  maxBarSize={56}
-                  barCategoryGap='16%'
-                  margin={{ top: 10, right: 8, left: 4, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray='3 3' className='stroke-border' vertical={false} />
-                  <XAxis
-                    dataKey='hari'
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={6}
+            <DashboardBarChart
+              data={topupWeeklyData}
+              series={[
+                {
+                  dataKey: 'nominal',
+                  name: 'Nominal Top-Up',
+                  color: DASHBOARD_SINGLE_BAR_COLOR,
+                },
+              ]}
+              renderTooltip={({ label, payload }) => {
+                const row = payload[0]?.payload as ChartDayTopup | undefined
+                if (!row) return null
+                return (
+                  <DashboardChartTooltip
+                    label={label}
+                    rows={[
+                      {
+                        label: 'Nominal Top-Up',
+                        color: DASHBOARD_SINGLE_BAR_COLOR,
+                        value: formatRupiah(row.nominal),
+                      },
+                      {
+                        label: 'Frekuensi',
+                        value: `${row.transaksi} Transaksi`,
+                      },
+                    ]}
+                    totalLabel='Total Top-Up'
+                    totalValue={formatRupiah(row.nominal)}
                   />
-                  <YAxis
-                    stroke='#888888'
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(value) => {
-                      if (value === 0) return 'Rp 0'
-                      if (value >= 1_000_000) {
-                        return `Rp ${formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })} jt`
-                      }
-                      return `Rp ${formatNumber(value / 1_000)} rb`
-                    }}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: 'currentColor', opacity: 0.04 }}
-                    content={({ active, payload, label }) => {
-                      if (active && payload && payload.length) {
-                        const row = payload[0].payload as ChartDayTopup
-                        return (
-                          <div className='rounded-xl border border-border bg-popover/95 p-3 text-xs shadow-lg backdrop-blur-sm min-w-[190px]'>
-                            <p className='font-semibold text-foreground mb-1.5'>{label}</p>
-                            <div className='flex items-center justify-between gap-6 py-0.5 text-muted-foreground'>
-                              <span>Nominal Top-Up:</span>
-                              <span className='font-bold tabular-nums text-foreground'>
-                                {formatRupiah(row.nominal)}
-                              </span>
-                            </div>
-                            <div className='flex items-center justify-between gap-6 py-0.5 text-muted-foreground'>
-                              <span>Frekuensi:</span>
-                              <span className='font-semibold tabular-nums text-foreground'>
-                                {row.transaksi} Transaksi
-                              </span>
-                            </div>
-                          </div>
-                        )
-                      }
-                      return null
-                    }}
-                  />
-                  <Bar
-                    dataKey='nominal'
-                    fill='#10b981'
-                    radius={[6, 6, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+                )
+              }}
+            />
           </CardContent>
         </Card>
 
