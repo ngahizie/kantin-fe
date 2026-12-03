@@ -23,9 +23,15 @@ import { resolveUserRole } from '@/lib/role-utils'
 import { ROLE_CONFIGS, getRoleHomePath, type UserRole } from '@/stores/use-role-store'
 
 export const LOGIN_LOCKOUT_DEADLINE_KEY = 'kantin_login_lockout_until'
+const LOGIN_LOCKOUT_CHANNEL = 'kantin_login_lockout_channel'
 const DEFAULT_LOCKOUT_SECONDS = 30
 const MAX_FAILED_ATTEMPTS = 5
 const LOCKOUT_TICK_INTERVAL_MS = 250
+
+interface LockoutSyncMessage {
+  type: 'LOCKOUT_UPDATED' | 'LOCKOUT_CLEARED'
+  deadlineMs: number | null
+}
 
 function computeRemainingSeconds(deadlineMs: number | null, now = Date.now()): number {
   if (!deadlineMs || !Number.isFinite(deadlineMs)) return 0
@@ -37,11 +43,11 @@ function computeRemainingSeconds(deadlineMs: number | null, now = Date.now()): n
 function readLockoutDeadline(now = Date.now()): number | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+    const raw = window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)
     if (!raw) return null
     const parsed = Number(raw)
     if (!Number.isFinite(parsed) || parsed <= now) {
-      window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+      window.localStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
       return null
     }
     return parsed
@@ -50,17 +56,33 @@ function readLockoutDeadline(now = Date.now()): number | null {
   }
 }
 
+function broadcastLockoutChange(deadlineMs: number | null): void {
+  if (typeof BroadcastChannel === 'undefined') return
+  try {
+    const channel = new BroadcastChannel(LOGIN_LOCKOUT_CHANNEL)
+    const msg: LockoutSyncMessage =
+      deadlineMs === null
+        ? { type: 'LOCKOUT_CLEARED', deadlineMs: null }
+        : { type: 'LOCKOUT_UPDATED', deadlineMs }
+    channel.postMessage(msg)
+    channel.close()
+  } catch {
+    // Abaikan jika BroadcastChannel tidak didukung atau dibatasi
+  }
+}
+
 function persistLockoutDeadline(deadlineMs: number | null): void {
   if (typeof window === 'undefined') return
   try {
     if (deadlineMs === null) {
-      window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+      window.localStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
     } else {
-      window.sessionStorage.setItem(LOGIN_LOCKOUT_DEADLINE_KEY, String(deadlineMs))
+      window.localStorage.setItem(LOGIN_LOCKOUT_DEADLINE_KEY, String(deadlineMs))
     }
   } catch {
-    // Abaikan kegagalan akses sessionStorage pada lingkungan terbatas
+    // Abaikan kegagalan akses localStorage pada lingkungan terbatas; state memori tetap aktif
   }
+  broadcastLockoutChange(deadlineMs)
 }
 
 function createLockoutSnapshot(durationSeconds: number): {
@@ -185,6 +207,53 @@ export function UserAuthForm({
     setLockoutDeadline(deadline)
     setFailedAttempts(0)
   }
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const currentNow = Date.now()
+      const nextDeadline = readLockoutDeadline(currentNow)
+      setNowMs(currentNow)
+      setLockoutDeadline(nextDeadline)
+      if (!nextDeadline) {
+        setFailedAttempts(0)
+      }
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== LOGIN_LOCKOUT_DEADLINE_KEY) return
+      syncFromStorage()
+    }
+
+    window.addEventListener('storage', handleStorage)
+
+    let channel: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel(LOGIN_LOCKOUT_CHANNEL)
+        channel.onmessage = (event: MessageEvent<LockoutSyncMessage>) => {
+          const msg = event.data
+          if (!msg) return
+          const currentNow = Date.now()
+          if (msg.type === 'LOCKOUT_CLEARED' || !msg.deadlineMs || msg.deadlineMs <= currentNow) {
+            setNowMs(currentNow)
+            setLockoutDeadline(null)
+            setFailedAttempts(0)
+          } else if (msg.type === 'LOCKOUT_UPDATED') {
+            setNowMs(currentNow)
+            setLockoutDeadline(msg.deadlineMs)
+            setFailedAttempts(0)
+          }
+        }
+      } catch {
+        channel = null
+      }
+    }
+
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      channel?.close()
+    }
+  }, [])
 
   useEffect(() => {
     if (!lockoutDeadline) return
