@@ -64,11 +64,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 describe('UserAuthForm', () => {
   beforeEach(() => {
-    window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+    window.localStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
   })
 
   afterEach(() => {
-    window.sessionStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+    window.localStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
     vi.useRealTimers()
   })
 
@@ -228,7 +228,7 @@ describe('UserAuthForm', () => {
       await expect
         .element(screen.getByRole('button', { name: /Tunggu 30 detik/i }))
         .toBeDisabled()
-      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).not.toBeNull()
+      expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).not.toBeNull()
     })
 
     it('follows Retry-After header from 429 response and stores deadline epoch ms', async () => {
@@ -253,7 +253,7 @@ describe('UserAuthForm', () => {
       await expect
         .element(screen.getByRole('button', { name: /Tunggu 45 detik/i }))
         .toBeDisabled()
-      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
+      expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
         String(baseNow + 45_000)
       )
       await screen.unmount()
@@ -294,7 +294,7 @@ describe('UserAuthForm', () => {
       await expect
         .element(screen.getByRole('alert'))
         .toHaveTextContent(/30 detik/i)
-      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
+      expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBe(
         String(baseNow + 30_000)
       )
       await screen.unmount()
@@ -344,7 +344,7 @@ describe('UserAuthForm', () => {
       vi.useFakeTimers()
       const baseNow = 1_700_000_000_000
       vi.setSystemTime(baseNow)
-      window.sessionStorage.setItem(
+      window.localStorage.setItem(
         LOGIN_LOCKOUT_DEADLINE_KEY,
         String(baseNow + 5_000)
       )
@@ -386,14 +386,14 @@ describe('UserAuthForm', () => {
 
       const activeButton = screen.getByRole('button', { name: /^Masuk$/i })
       await expect.element(activeButton).toBeEnabled()
-      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+      expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
 
       await userEvent.fill(screen.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
       await userEvent.fill(screen.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
       await userEvent.click(activeButton)
 
       await vi.waitFor(() => expect(apiClient.post).toHaveBeenCalledOnce())
-      expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+      expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
       await screen.unmount()
       vi.useRealTimers()
     })
@@ -422,7 +422,7 @@ describe('UserAuthForm', () => {
 
       const screen = await render(<UserAuthForm />)
       // Simulasikan sisa deadline yang baru saja kedaluwarsa masih tertinggal di storage
-      window.sessionStorage.setItem(
+      window.localStorage.setItem(
         LOGIN_LOCKOUT_DEADLINE_KEY,
         String(Date.now() - 1_000)
       )
@@ -433,8 +433,90 @@ describe('UserAuthForm', () => {
 
       await vi.waitFor(() => expect(apiClient.post).toHaveBeenCalledOnce())
       await vi.waitFor(() =>
-        expect(window.sessionStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
+        expect(window.localStorage.getItem(LOGIN_LOCKOUT_DEADLINE_KEY)).toBeNull()
       )
+    })
+
+    it('mensinkronkan lockout lintas tab (tab baru terkunci, selesai/login di tab A melepas tab B, dan fallback bila localStorage diblokir)', async () => {
+      vi.useFakeTimers()
+      const baseNow = 1_700_000_000_000
+      vi.setSystemTime(baseNow)
+
+      const { default: apiClient } = await import('@/lib/api-client')
+      vi.mocked(apiClient.post).mockReset()
+      vi.mocked(apiClient.post).mockRejectedValueOnce({
+        response: {
+          status: 429,
+          headers: { 'retry-after': '20' },
+          data: { message: 'Too Many Requests' },
+        },
+      })
+
+      // Tab A dan Tab B terbuka bersamaan
+      const screen = await render(
+        <>
+          <div data-testid='tab-a'>
+            <UserAuthForm />
+          </div>
+          <div data-testid='tab-b'>
+            <UserAuthForm />
+          </div>
+        </>
+      )
+      const tabA = screen.getByTestId('tab-a')
+      const tabB = screen.getByTestId('tab-b')
+
+      await userEvent.fill(tabA.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(tabA.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(tabA.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i }))
+
+      // Tab A & Tab B langsung terkunci dengan countdown 20 detik
+      await expect
+        .element(tabA.getByRole('button', { name: /Tunggu 20 detik/i }))
+        .toBeDisabled()
+      await expect
+        .element(tabB.getByRole('button', { name: /Tunggu 20 detik/i }))
+        .toBeDisabled()
+
+      // Simulasikan storage event penghapusan (mis. login berhasil di tab lain) -> Tab B ikut aktif
+      window.localStorage.removeItem(LOGIN_LOCKOUT_DEADLINE_KEY)
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: LOGIN_LOCKOUT_DEADLINE_KEY,
+          newValue: null,
+        })
+      )
+
+      await expect
+        .element(tabB.getByRole('button', { name: /^Masuk$/i }))
+        .toBeEnabled()
+
+      // Simulasikan localStorage diblokir saat menerima 429 -> form tetap terkunci di memori
+      const setItemSpy = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(() => {
+          throw new Error('QuotaExceededError')
+        })
+
+      vi.mocked(apiClient.post).mockRejectedValueOnce({
+        response: {
+          status: 429,
+          headers: { 'retry-after': '15' },
+          data: { message: 'Too Many Requests' },
+        },
+      })
+
+      await userEvent.fill(tabB.getByRole('textbox', { name: /(Username|Email)/i }), 'admin@skoolia.id')
+      await userEvent.fill(tabB.getByLabelText(/^(Kata Sandi|Password)$/i), 'password123')
+      await userEvent.click(tabB.getByRole('button', { name: /(^Masuk$|Masuk ke Sistem Kantin)/i }))
+
+      await expect
+        .element(tabB.getByRole('button', { name: /Tunggu 15 detik/i }))
+        .toBeDisabled()
+
+      setItemSpy.mockRestore()
+      await screen.unmount()
+      vi.useRealTimers()
     })
   })
 })
