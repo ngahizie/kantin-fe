@@ -99,9 +99,8 @@ export function SignIn() {
       </div>
 
       {/* SISI KANAN: FORM LOGIN */}
-      <div className='relative w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 overflow-hidden'>
-        <CanteenPatternBackground variant='subtle' />
-        <div className='relative z-10 mx-auto flex w-full max-w-[420px] flex-col justify-center space-y-8'>
+      <div className='w-full lg:w-1/2 flex items-center justify-center bg-background p-6 sm:p-12'>
+        <div className='mx-auto flex w-full max-w-[420px] flex-col justify-center space-y-8'>
           <div className='flex flex-col space-y-2 text-center lg:text-left'>
             <div className='lg:hidden mx-auto mb-6 flex items-center justify-center h-10 w-[160px]'>
               <img

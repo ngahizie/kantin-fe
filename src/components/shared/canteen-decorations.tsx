@@ -9,9 +9,9 @@ interface CanteenPatternBackgroundProps {
 }
 
 const PATTERN_VARIANT_CLASSES: Record<CanteenPatternVariant, string> = {
-  default: 'text-primary/[0.045] dark:text-primary/[0.035]',
-  subtle: 'text-primary/[0.025] dark:text-primary/[0.02]',
-  rich: 'text-primary/[0.06] dark:text-primary/[0.045]',
+  default: 'text-primary/[0.13] dark:text-primary/[0.11]',
+  subtle: 'text-primary/[0.08] dark:text-primary/[0.07]',
+  rich: 'text-primary/[0.18] dark:text-primary/[0.14]',
 }
 
 /**
@@ -45,16 +45,16 @@ export function CanteenPatternBackground({
         <defs>
           <pattern
             id={patternId}
-            width='180'
-            height='180'
+            width='140'
+            height='140'
             patternUnits='userSpaceOnUse'
           >
             {/* 1. Sendok & Garpu (kiri atas) */}
             <g
-              transform='translate(18 18) rotate(-14 12 12)'
+              transform='translate(12 12) rotate(-14 12 12)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.5'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
@@ -65,10 +65,10 @@ export function CanteenPatternBackground({
 
             {/* 2. Kartu Tap RFID (kanan atas) */}
             <g
-              transform='translate(108 16) rotate(10 14 10)'
+              transform='translate(82 10) rotate(10 14 10)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.5'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
@@ -80,10 +80,10 @@ export function CanteenPatternBackground({
 
             {/* 3. Cangkir Minuman (tengah) */}
             <g
-              transform='translate(68 68) rotate(-8 12 12)'
+              transform='translate(54 52) rotate(-8 12 12)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.5'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
@@ -94,10 +94,10 @@ export function CanteenPatternBackground({
 
             {/* 4. Struk Belanja (kiri bawah) */}
             <g
-              transform='translate(20 118) rotate(8 12 12)'
+              transform='translate(14 96) rotate(8 12 12)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.5'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
@@ -109,10 +109,10 @@ export function CanteenPatternBackground({
 
             {/* 5. Mangkuk Hangat (kanan bawah) */}
             <g
-              transform='translate(122 114) rotate(-10 12 12)'
+              transform='translate(90 92) rotate(-10 12 12)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.5'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
@@ -122,27 +122,37 @@ export function CanteenPatternBackground({
               <path d='M14 8c0-1.2 1-1.8 1-3' />
             </g>
 
-            {/* 6. Koin Cashless (aksen kecil) */}
+            {/* 6. Koin Cashless (aksen kecil kanan tengah) */}
             <g
-              transform='translate(148 66)'
+              transform='translate(110 52)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.4'
+              strokeWidth='2'
             >
-              <circle cx='8' cy='8' r='6.5' />
+              <circle
+                cx='8'
+                cy='8'
+                r='6.5'
+                fill='currentColor'
+                fillOpacity='0.5'
+              />
               <path d='M8 5v6M6 7h4' strokeLinecap='round' />
             </g>
 
             {/* 7. Roti / Croissant ringan (aksen kecil kiri tengah) */}
             <g
-              transform='translate(16 74) rotate(12 8 8)'
+              transform='translate(12 58) rotate(12 8 8)'
               fill='none'
               stroke='currentColor'
-              strokeWidth='1.4'
+              strokeWidth='2'
               strokeLinecap='round'
               strokeLinejoin='round'
             >
-              <path d='M3 12c0-4 3.5-7 8-7s8 3 8 7H3Z' />
+              <path
+                d='M3 12c0-4 3.5-7 8-7s8 3 8 7H3Z'
+                fill='currentColor'
+                fillOpacity='0.5'
+              />
               <path d='M8 6.5 9.5 9M13 6.5 11.5 9' />
             </g>
           </pattern>

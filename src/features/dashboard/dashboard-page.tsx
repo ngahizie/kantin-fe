@@ -1,7 +1,6 @@
 import { ShieldAlert } from 'lucide-react'
 import { BackofficeHeader } from '@/components/layout/backoffice-header'
 import { Main } from '@/components/layout/main'
-import { CanteenTopAccent } from '@/components/shared/canteen-decorations'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRoleStore } from '@/stores/use-role-store'
 import { PengelolaDashboard } from './components/pengelola-dashboard'
@@ -63,7 +62,6 @@ export function DashboardPage() {
     <>
       {/* Top Header Shell dengan breadcrumb, sekolah, modul status, search & profil */}
       <BackofficeHeader />
-      <CanteenTopAccent variant='line' />
 
       <Main className='space-y-6'>
         {renderDashboardByRole()}
