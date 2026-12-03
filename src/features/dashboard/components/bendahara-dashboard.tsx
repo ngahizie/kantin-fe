@@ -201,7 +201,7 @@ export const BendaharaDashboard: React.FC = () => {
             rekonsiliasi
               ? isKasSeimbang
                 ? 'Cocok'
-                : 'Ada Selisih'
+                : 'Tidak Cocok'
               : rekonsiliasiStatus === 'loading'
                 ? 'Memuat...'
                 : 'Belum dimuat'
@@ -360,7 +360,7 @@ export const BendaharaDashboard: React.FC = () => {
                     isKasSeimbang ? 'COCOK' : 'ADA SELISIH'
                   )}`}
                 >
-                  {isKasSeimbang ? 'COCOK' : 'ADA SELISIH'}
+                  {isKasSeimbang ? 'Cocok' : 'Tidak Cocok'}
                 </Badge>
               </div>
               <div className='flex items-center justify-between text-xs'>

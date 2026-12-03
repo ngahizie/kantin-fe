@@ -116,7 +116,8 @@ describe('LaporanRekonsiliasiPage UI - Penyesuaian Kolom Arah & Nilai Tetap', ()
     expect(pdfHeaders).toContain('Arah')
     expect(pdfHeaders).not.toContain('Kategori')
     expect(pdfArg.summaryRow?.pos).toContain('Total')
-    expect(pdfArg.summaryRow?.arah).toBe('COCOK')
+    expect(pdfArg.summaryRow?.arah).toBe('Cocok')
+    expect(pdfArg.metadata?.['Status Kecocokan']).toBe('Cocok')
 
     // Periksa salah satu baris memiliki nilai TETAP
     const pdfData = pdfArg.data as Array<{ pos?: string; arah?: string }>
@@ -275,5 +276,34 @@ describe('LaporanRekonsiliasiPage UI - Penyesuaian Kolom Arah & Nilai Tetap', ()
         }
       }
     })
+  })
+
+  it('menyeragamkan status kecocokan saldo menjadi hanya Cocok / Tidak Cocok (Issue #277)', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: {
+        code: 200,
+        status: 'SUCCESS',
+        data: {
+          ...mockRekonsiliasiData,
+          seimbang: false,
+          selisih: 50000,
+        },
+      },
+    })
+
+    const screen = await render(<LaporanRekonsiliasiPage />)
+
+    await expect
+      .element(screen.getByText('Tidak Cocok', { exact: true }).first())
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Status Rekonsiliasi: Tidak Cocok'))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText(/• Selisih Rp\s*50\.000/))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('COCOK (SEIMBANG)'))
+      .not.toBeInTheDocument()
   })
 })
