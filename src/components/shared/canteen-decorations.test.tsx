@@ -27,11 +27,11 @@ describe('CanteenDecorations', () => {
     })
 
     expect(patterns[0]?.getAttribute('data-variant')).toBe('default')
-    expect(patterns[0]?.className).toContain('text-primary/[0.10]')
+    expect(patterns[0]?.className).toContain('text-primary/[0.18]')
     expect(patterns[1]?.getAttribute('data-variant')).toBe('subtle')
-    expect(patterns[1]?.className).toContain('text-primary/[0.06]')
+    expect(patterns[1]?.className).toContain('text-primary/[0.12]')
     expect(patterns[2]?.getAttribute('data-variant')).toBe('rich')
-    expect(patterns[2]?.className).toContain('text-primary/[0.16]')
+    expect(patterns[2]?.className).toContain('text-primary/[0.24]')
 
     expect(patterns[0]?.querySelector('pattern')?.getAttribute('width')).toBe('140')
     expect(patterns[0]?.querySelector('pattern')?.getAttribute('height')).toBe('140')
