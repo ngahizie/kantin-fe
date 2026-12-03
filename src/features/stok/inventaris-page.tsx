@@ -556,14 +556,16 @@ export function InventarisPage() {
                     <TableHead className='text-right w-44 text-xs font-semibold uppercase tracking-wider text-muted-foreground'>
                       Total Nilai Stok
                     </TableHead>
-                    <TableHead className='text-center w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Aksi</TableHead>
+                    {isPengelola && (
+                      <TableHead className='text-center w-28 text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Aksi</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading ? (
                     <TableRow className='hover:bg-transparent border-b-0'>
                       <TableCell
-                        colSpan={9}
+                        colSpan={isPengelola ? 9 : 8}
                         className='h-32 text-center text-muted-foreground'
                       >
                         <div className='flex flex-col items-center justify-center gap-2'>
@@ -575,7 +577,7 @@ export function InventarisPage() {
                   ) : filteredAndSortedList.length === 0 ? (
                     <TableRow className='hover:bg-transparent border-b-0'>
                       <TableCell
-                        colSpan={9}
+                        colSpan={isPengelola ? 9 : 8}
                         className='h-32 text-center text-xs text-muted-foreground'
                       >
                         Tidak ada barang yang cocok dengan kriteria filter.
@@ -673,22 +675,24 @@ export function InventarisPage() {
                           <TableCell className='text-right font-mono font-bold text-sm text-primary tabular-nums'>
                             {formatRupiah(totalNilai)}
                           </TableCell>
-                          <TableCell className='text-center'>
-                            <Button
-                              size='sm'
-                              variant='outline'
-                              className='h-7 text-xs px-2.5 gap-1.5 text-primary hover:text-primary font-medium'
-                              asChild
-                            >
-                              <Link
-                                to='/menu'
-                                search={{ editMenuId: item.menuId, aksi: 'MASUK' }}
+                          {isPengelola && (
+                            <TableCell className='text-center'>
+                              <Button
+                                size='sm'
+                                variant='outline'
+                                className='h-7 text-xs px-2.5 gap-1.5 text-primary hover:text-primary font-medium'
+                                asChild
                               >
-                                <PackagePlus className='size-3.5' />
-                                <span>Restock</span>
-                              </Link>
-                            </Button>
-                          </TableCell>
+                                <Link
+                                  to='/menu'
+                                  search={{ editMenuId: item.menuId, aksi: 'MASUK' }}
+                                >
+                                  <PackagePlus className='size-3.5' />
+                                  <span>Restock</span>
+                                </Link>
+                              </Button>
+                            </TableCell>
+                          )}
                         </TableRow>
                       )
                     })

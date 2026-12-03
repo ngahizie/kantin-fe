@@ -14,11 +14,30 @@ import { InventarisPage } from '../inventaris-page'
 const mockNavigate = vi.hoisted(() => vi.fn())
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
-    <a href={to} {...props}>
-      {children}
-    </a>
-  ),
+  Link: ({
+    children,
+    to,
+    search,
+    ...props
+  }: {
+    children: ReactNode
+    to: string
+    search?: Record<string, string | number | undefined>
+  }) => {
+    const params = search
+      ? new URLSearchParams(
+          Object.entries(search)
+            .filter(([, val]) => val !== undefined)
+            .map(([k, val]) => [k, String(val)])
+        ).toString()
+      : ''
+    const href = params ? `${to}?${params}` : to
+    return (
+      <a href={href} {...props}>
+        {children}
+      </a>
+    )
+  },
   useNavigate: () => mockNavigate,
 }))
 
@@ -210,7 +229,7 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
       search: { editMenuId: 11, aksi: 'MASUK' },
     })
 
-    // Peran bendahara tidak boleh melihat tombol Mutasi Stok Batch
+    // Peran bendahara tidak boleh melihat tombol Mutasi Stok Batch maupun kolom Aksi / Restock
     useAuthStore.getState().auth.setUser({
       userId: 2,
       nama: 'Bendahara',
@@ -223,6 +242,80 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
     await expect
       .element(screen.getByTestId('btn-inventaris-batch-scan'))
       .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('link', { name: /Restock/i }))
+      .not.toBeInTheDocument()
+    expect(
+      Array.from(screen.container.querySelectorAll('th')).map((el) =>
+        el.textContent?.trim()
+      )
+    ).not.toContain('Aksi')
+  })
+
+  it('InventarisPage menampilkan tombol Restock untuk pengelola dan menyembunyikan kolom Aksi secara read-only untuk bendahara (Issue #276)', async () => {
+    await page.viewport(1280, 800)
+    vi.spyOn(stokApi, 'getInventaris').mockResolvedValue([
+      {
+        menuId: 11,
+        nama: 'Air Mineral 600ml',
+        namaMenu: 'Air Mineral 600ml',
+        kodeBarcode: '8991002003004',
+        kategoriId: 1,
+        stok: 12,
+        stokBerjalan: 12,
+        stokMinimum: 5,
+        menipis: false,
+        hpp: 2500,
+        nilaiPersediaan: 30000,
+      },
+    ])
+    vi.spyOn(katalogApi, 'getKategoriList').mockResolvedValue([{ id: 1, nama: 'Minuman' }])
+    vi.spyOn(katalogApi, 'getMenuList').mockResolvedValue(sampleMenus)
+
+    // 1. Render sebagai Bendahara -> read-only, tombol Restock & kolom Aksi tersembunyi, data stok & ekspor tetap tampil
+    useAuthStore.getState().auth.setUser({
+      userId: 2,
+      nama: 'Bendahara',
+      email: 'bendahara@kantin.id',
+      sekolahId: 1,
+      sekolahNama: 'SMA 1',
+      roles: ['bendahara'],
+      currentRole: 'bendahara',
+    })
+
+    const screen = await render(<InventarisPage />)
+    await expect.element(screen.getByText('Air Mineral 600ml')).toBeInTheDocument()
+    await expect.element(screen.getByTestId('btn-inventaris-export')).toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('link', { name: /Restock/i }))
+      .not.toBeInTheDocument()
+    const headersBendahara = Array.from(screen.container.querySelectorAll('th')).map(
+      (el) => el.textContent?.trim()
+    )
+    expect(headersBendahara).toHaveLength(8)
+    expect(headersBendahara).not.toContain('Aksi')
+
+    // 2. Beralih ke Pengelola -> kolom Aksi dan tombol Restock mengarah ke /menu?editMenuId=11&aksi=MASUK tampil
+    useAuthStore.getState().auth.setUser({
+      userId: 1,
+      nama: 'Pengelola Kantin',
+      email: 'pengelola@kantin.id',
+      sekolahId: 1,
+      sekolahNama: 'SMA 1',
+      roles: ['pengelola'],
+      currentRole: 'pengelola',
+    })
+
+    const restockLink = screen.getByRole('link', { name: /Restock/i })
+    await expect.element(restockLink).toBeInTheDocument()
+    await expect
+      .element(restockLink)
+      .toHaveAttribute('href', '/menu?editMenuId=11&aksi=MASUK')
+    const headersPengelola = Array.from(screen.container.querySelectorAll('th')).map(
+      (el) => el.textContent?.trim()
+    )
+    expect(headersPengelola).toHaveLength(9)
+    expect(headersPengelola).toContain('Aksi')
   })
 
   it('membatasi tinggi dropdown pilih menu manual maksimal 5 item dan bisa di-scroll (Issue #232)', async () => {
