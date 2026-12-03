@@ -427,6 +427,12 @@ export function SetoranKasPage() {
                 setDateFilterLabel(label)
               }}
             />
+            <ExportButton
+              onExportExcel={auth.hasRole(['tu', 'bendahara']) ? handleExportExcel : undefined}
+              onExportPdf={handleExportPdf}
+              disabled={filteredList.length === 0}
+              data-testid='btn-setoran-kas-export'
+            />
           </div>
         </div>
 
@@ -550,15 +556,7 @@ export function SetoranKasPage() {
             setSearchQuery('')
             setStatusFilter('ALL')
           }}
-        >
-          <ExportButton
-            onExportExcel={auth.hasRole(['tu', 'bendahara']) ? handleExportExcel : undefined}
-            onExportPdf={handleExportPdf}
-            disabled={filteredList.length === 0}
-            className='h-8 text-xs'
-            data-testid='btn-setoran-kas-export'
-          />
-        </TableToolbar>
+        />
 
         {/* Rekapitulasi Table */}
         <Card className='p-0 gap-0 overflow-hidden'>
