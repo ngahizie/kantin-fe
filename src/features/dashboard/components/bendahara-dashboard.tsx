@@ -410,7 +410,7 @@ export const BendaharaDashboard: React.FC = () => {
               )}
             </div>
 
-            <div className='pt-2 flex gap-2'>
+            <div className='pt-2 grid grid-cols-1 gap-2 sm:grid-cols-2'>
               <Button asChild variant='outline' size='sm' className='w-full text-xs'>
                 <Link to='/saldo/koreksi'>Penyesuaian Saldo</Link>
               </Button>
