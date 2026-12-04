@@ -353,16 +353,11 @@ describe('Saldo Refund Security Hardening (OWASP Top 10 & NIST)', () => {
     expect(refNo.length).toBeLessThanOrEqual(60) // BE @Size(max = 60)
   })
 
-  it('memisahkan hak eksekusi mutasi (bendahara/tu) dan supervisi read-only (kepsek) (REF-01)', () => {
-    const rolesBendahara = ['bendahara']
-    const rolesTu = ['tu']
-    const rolesKepsek = ['kepsek']
+  it('memisahkan hak eksekusi mutasi (hanya bendahara) dan supervisi read-only (kepsek) serta menolak tu (REF-01)', () => {
+    const canProcess = (roles: string[]) => roles.includes('bendahara')
 
-    const canProcess = (roles: string[]) =>
-      roles.some((r) => ['bendahara', 'tu'].includes(r))
-
-    expect(canProcess(rolesBendahara)).toBe(true)
-    expect(canProcess(rolesTu)).toBe(true)
-    expect(canProcess(rolesKepsek)).toBe(false)
+    expect(canProcess(['bendahara'])).toBe(true)
+    expect(canProcess(['tu'])).toBe(false)
+    expect(canProcess(['kepsek'])).toBe(false)
   })
 })

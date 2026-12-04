@@ -38,7 +38,7 @@ import type { RefundSlipData } from './types'
 
 export function RefundSiswaKeluarPage() {
   const { auth } = useAuthStore()
-  const canProcessRefund = auth.hasRole(['bendahara', 'tu'])
+  const canProcessRefund = auth.hasRole(['bendahara'])
   const [students, setStudents] = useState<SiswaNonaktifMock[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
