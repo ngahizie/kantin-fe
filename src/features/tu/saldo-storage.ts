@@ -23,14 +23,21 @@ function getCurrentSekolahId(): number | null {
 }
 
 /**
- * Menghasilkan kunci storage lokal yang terisolasi per sekolah atau global sebagai fallback.
+ * Menghasilkan kunci storage lokal yang terisolasi per sekolah atau default key bila sekolahId tidak tersedia.
  */
-function getTenantSaldoStorageKey(sekolahId?: number | null): string {
+function getTenantStorageKey(
+  baseKey: string,
+  sekolahId?: number | null
+): string {
   const sId = sekolahId ?? getCurrentSekolahId()
   if (sId) {
-    return `${KANTIN_SALDO_STORAGE_KEY}_${sId}`
+    return `${baseKey}_${sId}`
   }
-  return KANTIN_SALDO_STORAGE_KEY
+  return baseKey
+}
+
+function getTenantSaldoStorageKey(sekolahId?: number | null): string {
+  return getTenantStorageKey(KANTIN_SALDO_STORAGE_KEY, sekolahId)
 }
 
 /**
@@ -46,11 +53,7 @@ export function getStoredSaldoOverrides(
 
   try {
     const tenantKey = getTenantSaldoStorageKey(sekolahId)
-    let raw = window.localStorage.getItem(tenantKey)
-    // Jika belum ada data di tenant key khusus, coba baca dari default global key
-    if (!raw && tenantKey !== KANTIN_SALDO_STORAGE_KEY) {
-      raw = window.localStorage.getItem(KANTIN_SALDO_STORAGE_KEY)
-    }
+    const raw = window.localStorage.getItem(tenantKey)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return {}
@@ -85,23 +88,6 @@ export function saveStoredSaldo(
       const current = getStoredSaldoOverrides(sekolahId)
       current[siswaId] = newSaldo
       window.localStorage.setItem(tenantKey, JSON.stringify(current))
-
-      // Sinkronkan juga ke default global key untuk kompatibilitas penuh antar-komponen
-      if (tenantKey !== KANTIN_SALDO_STORAGE_KEY) {
-        try {
-          const rawGlobal = window.localStorage.getItem(KANTIN_SALDO_STORAGE_KEY)
-          const currentGlobal: Record<number, number> = rawGlobal
-            ? JSON.parse(rawGlobal)
-            : {}
-          currentGlobal[siswaId] = newSaldo
-          window.localStorage.setItem(
-            KANTIN_SALDO_STORAGE_KEY,
-            JSON.stringify(currentGlobal)
-          )
-        } catch {
-          // ignore
-        }
-      }
     } catch {
       // Abaikan jika localStorage diblokir oleh preferensi browser pengguna
     }
@@ -136,7 +122,6 @@ export function clearStoredSaldoOverrides(sekolahId?: number | null): void {
     try {
       const tenantKey = getTenantSaldoStorageKey(sekolahId)
       window.localStorage.removeItem(tenantKey)
-      window.localStorage.removeItem(KANTIN_SALDO_STORAGE_KEY)
     } catch {
       // noop
     }
@@ -178,13 +163,15 @@ interface LegacyStoredTopupRaw {
  */
 export function getStoredTopupTransactions(
   tanggal?: string,
-  petugasId?: number
+  petugasId?: number,
+  sekolahId?: number | null
 ): StoredTopupTransaction[] {
   let all: StoredTopupTransaction[] = []
+  const storageKey = getTenantStorageKey(KANTIN_TOPUP_TRANSACTIONS_KEY, sekolahId)
 
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
-      const raw = window.localStorage.getItem(KANTIN_TOPUP_TRANSACTIONS_KEY)
+      const raw = window.localStorage.getItem(storageKey)
       if (raw) {
         const parsed = JSON.parse(raw)
         if (Array.isArray(parsed)) {
@@ -211,10 +198,7 @@ export function getStoredTopupTransactions(
             })
           }
           if (needsMigration) {
-            window.localStorage.setItem(
-              KANTIN_TOPUP_TRANSACTIONS_KEY,
-              JSON.stringify(migrated)
-            )
+            window.localStorage.setItem(storageKey, JSON.stringify(migrated))
           }
           all = migrated
         }
@@ -249,7 +233,8 @@ export function saveTopupTransaction(
   tx: Omit<StoredTopupTransaction, 'tanggal' | 'petugas_id'> & {
     tanggal?: string
     petugas_id?: number
-  }
+  },
+  sekolahId?: number | null
 ): void {
   const tgl = tx.tanggal || new Date().toISOString().slice(0, 10)
   const activeUser = getActiveUser()
@@ -264,17 +249,15 @@ export function saveTopupTransaction(
 
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
-      const current = getStoredTopupTransactions()
+      const storageKey = getTenantStorageKey(KANTIN_TOPUP_TRANSACTIONS_KEY, sekolahId)
+      const current = getStoredTopupTransactions(undefined, undefined, sekolahId)
       // Hindari duplikasi berdasarkan referensi_id
       const exists = current.some(
         (t) => t.referensi_id === fullTx.referensi_id
       )
       if (!exists) {
         const updated = [fullTx, ...current]
-        window.localStorage.setItem(
-          KANTIN_TOPUP_TRANSACTIONS_KEY,
-          JSON.stringify(updated)
-        )
+        window.localStorage.setItem(storageKey, JSON.stringify(updated))
       }
     } catch {
       // noop
@@ -305,13 +288,16 @@ interface StoredSetoranConfirmation {
 /**
  * Membaca peta konfirmasi setoran kas TU yang tersimpan di storage lokal.
  */
-export function getStoredSetoranConfirmations(): Record<
-  string,
-  StoredSetoranConfirmation
-> {
+export function getStoredSetoranConfirmations(
+  sekolahId?: number | null
+): Record<string, StoredSetoranConfirmation> {
   if (typeof window === 'undefined' || !window.localStorage) return {}
   try {
-    const raw = window.localStorage.getItem(KANTIN_SETORAN_CONFIRMATIONS_KEY)
+    const storageKey = getTenantStorageKey(
+      KANTIN_SETORAN_CONFIRMATIONS_KEY,
+      sekolahId
+    )
+    const raw = window.localStorage.getItem(storageKey)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     return typeof parsed === 'object' && parsed !== null ? parsed : {}
@@ -323,19 +309,26 @@ export function getStoredSetoranConfirmations(): Record<
 /**
  * Menyimpan data konfirmasi setoran kas TU ke storage lokal.
  */
-export function saveStoredSetoranConfirmation(item: {
-  id: string
-  tanggal: string
-  petugas_id: number
-  uang_fisik?: number | null
-  selisih?: number | null
-  catatan?: string
-  bendahara_nama?: string | null
-  konfirmasi_pada?: string | null
-}): void {
+export function saveStoredSetoranConfirmation(
+  item: {
+    id: string
+    tanggal: string
+    petugas_id: number
+    uang_fisik?: number | null
+    selisih?: number | null
+    catatan?: string
+    bendahara_nama?: string | null
+    konfirmasi_pada?: string | null
+  },
+  sekolahId?: number | null
+): void {
   if (typeof window === 'undefined' || !window.localStorage) return
   try {
-    const current = getStoredSetoranConfirmations()
+    const storageKey = getTenantStorageKey(
+      KANTIN_SETORAN_CONFIRMATIONS_KEY,
+      sekolahId
+    )
+    const current = getStoredSetoranConfirmations(sekolahId)
     const record: StoredSetoranConfirmation = {
       id: item.id,
       tanggal: item.tanggal,
@@ -349,10 +342,7 @@ export function saveStoredSetoranConfirmation(item: {
     }
     current[item.id] = record
     current[`${item.tanggal}_${item.petugas_id}`] = record
-    window.localStorage.setItem(
-      KANTIN_SETORAN_CONFIRMATIONS_KEY,
-      JSON.stringify(current)
-    )
+    window.localStorage.setItem(storageKey, JSON.stringify(current))
   } catch {
     // noop
   }

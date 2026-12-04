@@ -177,15 +177,56 @@ describe('saldo-storage', () => {
     expect(listOtherPetugas).toEqual([])
   })
 
-  it('mendukung isolasi saldo per tenant/sekolahId', () => {
+  it('mendukung isolasi saldo per tenant/sekolahId tanpa kebocoran ke kunci global atau tenant lain', () => {
     saveStoredSaldo(102, 75000, 2)
     saveStoredSaldo(102, 200000, 1)
 
     const saldoSekolah2 = getStoredSaldoOverrides(2)
     const saldoSekolah1 = getStoredSaldoOverrides(1)
+    const saldoSekolah3 = getStoredSaldoOverrides(3)
 
     expect(saldoSekolah2[102]).toBe(75000)
     expect(saldoSekolah1[102]).toBe(200000)
+    expect(saldoSekolah3).toEqual({})
+    expect(window.localStorage.getItem(KANTIN_SALDO_STORAGE_KEY)).toBeNull()
+
+    clearStoredSaldoOverrides(2)
+    expect(getStoredSaldoOverrides(2)).toEqual({})
+    expect(getStoredSaldoOverrides(1)[102]).toBe(200000)
+  })
+
+  it('mengisolasi riwayat top-up dan konfirmasi setoran per sekolahId', () => {
+    saveTopupTransaction(
+      {
+        id: 'TX-S1',
+        waktu: '2026-10-26T10:00:00Z',
+        siswa_nama: 'Siswa Sekolah 1',
+        siswa_info: 'X A',
+        nominal: 30000,
+        penyetor: 'Wali',
+        referensi_id: 'TX-S1',
+        tanggal: '2026-10-26',
+        petugas_id: 2,
+      },
+      1
+    )
+
+    expect(getStoredTopupTransactions('2026-10-26', 2, 1)).toHaveLength(1)
+    expect(getStoredTopupTransactions('2026-10-26', 2, 2)).toEqual([])
+
+    saveStoredSetoranConfirmation(
+      {
+        id: 'SETOR-S1',
+        petugas_id: 2,
+        tanggal: '2026-10-26',
+        uang_fisik: 30000,
+        selisih: 0,
+      },
+      1
+    )
+
+    expect(getStoredSetoranConfirmations(1)['SETOR-S1']).toBeDefined()
+    expect(getStoredSetoranConfirmations(2)).toEqual({})
   })
 
   it('applyStoredSaldoOverrides mempertahankan saldo tersimpan pada siswa dengan saldo awal 0', () => {
