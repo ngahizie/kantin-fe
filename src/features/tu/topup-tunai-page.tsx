@@ -49,6 +49,7 @@ const PRESET_NOMINALS = [20000, 50000, 100000, 200000]
 const DEFAULT_MAX_SALDO = 1000000
 const DEFAULT_MIN_TOPUP = 5000
 const DEFAULT_MAX_TOPUP = 500000
+const isMockMode = () => import.meta.env.VITE_USE_MOCK === 'true'
 
 export function TopupTunaiPage() {
   const [pengaturan, setPengaturan] = useState<PengaturanKantin | null>(null)
@@ -89,7 +90,9 @@ export function TopupTunaiPage() {
           Array.isArray(res.data.data)
         ) {
           const mapped = res.data.data.map(mapInfoSiswaToKartuSiswa)
-          currentList = applyStoredSaldoOverrides(mapped)
+          currentList = isMockMode()
+            ? applyStoredSaldoOverrides(mapped)
+            : mapped
           setStudents(currentList)
         }
       } catch {
@@ -124,11 +127,14 @@ export function TopupTunaiPage() {
               ])
 
               const liveSaldo = saldoRes?.data?.data?.saldo
-              // Hanya perbarui saldo jika liveSaldo dari backend bernilai > 0.
-              // Jika liveSaldo === 0 namun siswa memiliki saldo tersimpan (> 0),
-              // pertahankan saldo lokal (agar tidak ter-reset ke 0 pada akun TU sekolah 2 / multi-tenant).
-              if (typeof liveSaldo === 'number' && liveSaldo > 0) {
-                saveStoredSaldo(student.siswa_id, liveSaldo)
+              if (
+                typeof liveSaldo === 'number' &&
+                Number.isFinite(liveSaldo) &&
+                liveSaldo >= 0
+              ) {
+                if (isMockMode()) {
+                  saveStoredSaldo(student.siswa_id, liveSaldo)
+                }
                 updated.saldo = liveSaldo
               }
 
@@ -246,8 +252,10 @@ export function TopupTunaiPage() {
       }
 
       if (result) {
-        // Simpan saldo baru ke storage lokal & memori agar tidak hilang saat refresh
-        saveStoredSaldo(currentStudent.siswa_id, result.saldo_baru)
+        if (isMockMode()) {
+          // Simpan saldo baru ke storage lokal hanya pada mode mock
+          saveStoredSaldo(currentStudent.siswa_id, result.saldo_baru)
+        }
 
         // Simpan transaksi ke riwayat top-up lokal untuk sinkronisasi rincian setoran TU
         saveTopupTransaction({
