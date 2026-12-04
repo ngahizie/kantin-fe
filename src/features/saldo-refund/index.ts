@@ -1,7 +1,6 @@
 export * from './types'
 export * from './refund-siswa-keluar-page'
 export * from './refund-orang-tua-modal'
-export * from './pindah-saldo-modal'
 export * from './slip-refund-modal'
 export * from './koreksi-bendahara-page'
 export * from './koreksi-mutasi-modal'
