@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
   Banknote,
-  ArrowLeftRight,
   CheckCircle2,
   Lock,
   Users,
@@ -32,7 +31,6 @@ import { TableToolbar } from '@/components/data-table'
 import { formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
 import { type SiswaNonaktifMock } from '@/types/kantin'
 import { RefundOrangTuaModal } from './refund-orang-tua-modal'
-import { PindahSaldoModal } from './pindah-saldo-modal'
 import { SlipRefundModal } from './slip-refund-modal'
 import type { RefundSlipData } from './types'
 
@@ -47,9 +45,7 @@ export function RefundSiswaKeluarPage() {
 
   // Modals state
   const [selectedStudentRefund, setSelectedStudentRefund] = useState<SiswaNonaktifMock | null>(null)
-  const [selectedStudentTransfer, setSelectedStudentTransfer] = useState<SiswaNonaktifMock | null>(null)
   const [isRefundModalOpen, setIsRefundModalOpen] = useState(false)
-  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false)
 
   // Slip modal state
   const [activeSlip, setActiveSlip] = useState<RefundSlipData | null>(null)
@@ -228,33 +224,6 @@ export function RefundSiswaKeluarPage() {
               nomor_rekening: slipData.nomor_rekening,
               nama_rekening: slipData.nama_rekening,
               bukti_url: slipData.bukti_url,
-            },
-          }
-        }
-        return s
-      })
-    )
-    setActiveSlip(slipData)
-    setIsSlipOpen(true)
-  }
-
-  const handleTransferSuccess = (siswaAsalId: number, slipData: RefundSlipData) => {
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.siswa_id === siswaAsalId) {
-          return {
-            ...s,
-            saldo: 0,
-            is_card_blocked: true,
-            is_refunded: true,
-            refund_info: {
-              tipe: 'TRANSFER_SAUDARA',
-              nominal: slipData.nominal,
-              tanggal: slipData.waktu,
-              referensi_id: slipData.ref_no,
-              keterangan: slipData.berita_acara || 'Pindah saldo ke saudara',
-              saudara_tujuan_id: slipData.siswa_tujuan?.siswa_id,
-              saudara_tujuan_nama: slipData.siswa_tujuan?.nama,
             },
           }
         }
@@ -620,20 +589,6 @@ export function RefundSiswaKeluarPage() {
                                       <Banknote className='h-3.5 w-3.5' />
                                       <span>Kembalikan ke Ortu</span>
                                     </Button>
-
-                                    {/* Opsi B: Pindah ke Saudara */}
-                                    <Button
-                                      size='sm'
-                                      variant='outline'
-                                      onClick={() => {
-                                        setSelectedStudentTransfer(siswa)
-                                        setIsTransferModalOpen(true)
-                                      }}
-                                      className='h-8 text-xs gap-1.5'
-                                    >
-                                      <ArrowLeftRight className='h-3.5 w-3.5' />
-                                      <span>Alihkan ke Saudara</span>
-                                    </Button>
                                   </div>
                                 ) : (
                                   <Badge
@@ -800,13 +755,6 @@ export function RefundSiswaKeluarPage() {
         onOpenChange={setIsRefundModalOpen}
         siswa={selectedStudentRefund}
         onRefundSuccess={handleRefundSuccess}
-      />
-
-      <PindahSaldoModal
-        open={isTransferModalOpen}
-        onOpenChange={setIsTransferModalOpen}
-        siswaAsal={selectedStudentTransfer}
-        onTransferSuccess={handleTransferSuccess}
       />
 
       <SlipRefundModal

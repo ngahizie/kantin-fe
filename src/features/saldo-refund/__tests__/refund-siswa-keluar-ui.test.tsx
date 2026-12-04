@@ -62,9 +62,6 @@ describe('RefundSiswaKeluarPage Kontrol Akses Peran (REF-01)', () => {
     await expect
       .element(screen.getByRole('button', { name: /Kembalikan ke Ortu/i }))
       .toBeInTheDocument()
-    await expect
-      .element(screen.getByRole('button', { name: /Alihkan ke Saudara/i }))
-      .toBeInTheDocument()
     expect(screen.container.textContent).not.toContain('Mode Pengawasan (Hanya Baca)')
   })
 
@@ -107,9 +104,6 @@ describe('RefundSiswaKeluarPage Kontrol Akses Peran (REF-01)', () => {
       ).not.toContain('Kembalikan ke Ortu')
       await expect
         .element(screen.getByRole('button', { name: /Kembalikan ke Ortu/i }))
-        .not.toBeInTheDocument()
-      await expect
-        .element(screen.getByRole('button', { name: /Alihkan ke Saudara/i }))
         .not.toBeInTheDocument()
     }
   )
