@@ -47,7 +47,9 @@ import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
 import { ExportButton } from '@/components/export-button'
-import { formatDateTime, formatRupiah } from '@/lib/formatters'
+import { formatDateTime, formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
+import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
+import { escapeHtml } from '@/lib/utils'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { type KartuSiswaMock } from '@/types/kantin'
 import { KoreksiMutasiModal } from './koreksi-mutasi-modal'
@@ -57,6 +59,11 @@ import {
   mapTransaksiKasirItemToSesiTutup,
   mapMutasiKoreksiItem,
 } from './types'
+
+function formatSiswaInfoPlain(info?: string | null): string {
+  if (!info) return ''
+  return info.replace(/\s*\((NIS:\s*[^)]+)\)/gi, ', $1').trim()
+}
 
 export function KoreksiBendaharaPage() {
   const [students, setStudents] = useState<KartuSiswaMock[]>([])
@@ -373,9 +380,9 @@ export function KoreksiBendaharaPage() {
           referensi_id: item.referensi_id,
           waktu: formatDateTime(item.waktu),
           siswa: item.siswa_info
-            ? `${item.siswa_nama} (${item.siswa_info})`
+            ? `${item.siswa_nama} — ${formatSiswaInfoPlain(item.siswa_info)}`
             : item.siswa_nama,
-          jenis_koreksi: item.jenis_koreksi,
+          jenis_koreksi: formatTableEnumLabel(item.jenis_koreksi),
           arah: item.arah === 'KREDIT' ? '+ Penambahan' : '- Pengurangan',
           nominal: formatRupiah(item.nominal),
           saldo_sebelum: formatRupiah(item.saldo_sebelum),
@@ -392,6 +399,202 @@ export function KoreksiBendaharaPage() {
       const msg = err instanceof Error ? err.message : 'Gagal mengekspor PDF'
       toast.error('Gagal Ekspor PDF', { description: msg })
     }
+  }
+
+  const handlePrintBeritaAcara = () => {
+    if (!selectedKoreksiForPrint) return
+    const item = selectedKoreksiForPrint
+    const siswaDisplay = item.siswa_info
+      ? `${item.siswa_nama} — ${formatSiswaInfoPlain(item.siswa_info)}`
+      : item.siswa_nama
+    const jenisPerubahan =
+      item.arah === 'DEBIT' ? 'PENGURANGAN SALDO' : 'PENAMBAHAN SALDO'
+    const kepalaSekolah = isKepsek && userName ? userName : 'Kepala Sekolah'
+    const terkaitRow = item.transaksi_terkait_id
+      ? `<div class="row">
+          <span class="label">Transaksi Kasir Terkait:</span>
+          <span class="val mono">${escapeHtml(item.transaksi_terkait_id)}${
+            item.sesi_kasir_id ? ` (Sesi #${escapeHtml(String(item.sesi_kasir_id))})` : ''
+          }</span>
+        </div>`
+      : ''
+
+    const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Berita Acara Penyesuaian Saldo - ${escapeHtml(item.referensi_id)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20mm;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .doc {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      border-bottom: 1.5px solid #e5e7eb;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .header .sub {
+      margin: 2px 0 6px;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .header h2 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #d97706;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .header .doc-no {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .section {
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 4px 0;
+    }
+    .label { color: #6b7280; }
+    .val { font-weight: 600; text-align: right; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .summary-box {
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .summary-box .row.total {
+      border-top: 1px solid #e5e7eb;
+      margin-top: 6px;
+      padding-top: 8px;
+    }
+    .primary { color: #1d4ed8; font-weight: 700; }
+    .reason-box {
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 28px;
+    }
+    .reason-title {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+    .reason-text {
+      margin: 0;
+      font-style: italic;
+      font-size: 11.5px;
+    }
+    .signatures {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      text-align: center;
+      margin-top: 32px;
+    }
+    .sig-label {
+      color: #6b7280;
+      margin: 0 0 56px;
+    }
+    .sig-name {
+      font-weight: 600;
+      text-decoration: underline;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <div class="header">
+      <h1>${escapeHtml(schoolName || 'KANTIN SEKOLAH')}</h1>
+      <p class="sub">BAGIAN KEUANGAN &amp; BENDAHARA SEKOLAH</p>
+      <h2>BERITA ACARA PENYESUAIAN SALDO KANTIN</h2>
+      <p class="doc-no">Nomor Dokumen: ${escapeHtml(item.referensi_id)}</p>
+    </div>
+
+    <div class="section">
+      <div class="row">
+        <span class="label">Waktu Pencatatan:</span>
+        <span class="val">${escapeHtml(formatDateTime(item.waktu))}</span>
+      </div>
+      <div class="row">
+        <span class="label">Siswa Penerima Koreksi:</span>
+        <span class="val">${escapeHtml(siswaDisplay)}</span>
+      </div>
+      <div class="row">
+        <span class="label">Jenis Masalah:</span>
+        <span class="val">${escapeHtml(formatTableEnumLabel(item.jenis_koreksi))}</span>
+      </div>
+      ${terkaitRow}
+    </div>
+
+    <div class="summary-box">
+      <div class="row">
+        <span>Jenis Perubahan:</span>
+        <span class="val">${escapeHtml(jenisPerubahan)}</span>
+      </div>
+      <div class="row">
+        <span>Nominal Koreksi:</span>
+        <span class="val primary">${escapeHtml(formatRupiah(item.nominal))}</span>
+      </div>
+      <div class="row total">
+        <span>Saldo Awal → Saldo Baru:</span>
+        <span class="val">${escapeHtml(formatRupiah(item.saldo_sebelum))} → ${escapeHtml(formatRupiah(item.saldo_setelah))}</span>
+      </div>
+    </div>
+
+    <div class="reason-box">
+      <span class="reason-title">Alasan Penyesuaian Wajib:</span>
+      <p class="reason-text">"${escapeHtml(item.alasan)}"</p>
+    </div>
+
+    <div class="signatures">
+      <div>
+        <p class="sig-label">Otorisator Bendahara,</p>
+        <p class="sig-name">${escapeHtml(item.bendahara_nama)}</p>
+      </div>
+      <div>
+        <p class="sig-label">Mengetahui Kepala Sekolah,</p>
+        <p class="sig-name">${escapeHtml(kepalaSekolah)}</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`
+
+    printHtmlInHiddenIframe(html, 'berita-acara-koreksi-iframe')
   }
 
   return (
@@ -683,7 +886,7 @@ export function KoreksiBendaharaPage() {
                                 {k.siswa_nama}
                               </div>
                               <div className='text-[11px] text-muted-foreground tabular-nums'>
-                                {k.siswa_info}
+                                {formatSiswaInfoPlain(k.siswa_info)}
                               </div>
                             </TableCell>
 
@@ -720,7 +923,7 @@ export function KoreksiBendaharaPage() {
                                   className='gap-1 rounded-full border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
                                 >
                                   <ArrowDownRight className='h-3 w-3' />
-                                  Pengurangan Saldo (-)
+                                  Pengurangan Saldo
                                 </Badge>
                               ) : (
                                 <Badge
@@ -728,7 +931,7 @@ export function KoreksiBendaharaPage() {
                                   className='gap-1 rounded-full border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
                                 >
                                   <ArrowUpRight className='h-3 w-3' />
-                                  Penambahan Saldo (+)
+                                  Penambahan Saldo
                                 </Badge>
                               )}
                             </TableCell>
@@ -958,7 +1161,7 @@ export function KoreksiBendaharaPage() {
                                 {tx.siswa_nama}
                               </div>
                               <div className='text-[11px] text-muted-foreground tabular-nums'>
-                                {tx.siswa_info}
+                                {formatSiswaInfoPlain(tx.siswa_info)}
                               </div>
                             </TableCell>
 
@@ -1104,14 +1307,16 @@ export function KoreksiBendaharaPage() {
                     Siswa Penerima Koreksi:
                   </span>
                   <span className='font-semibold'>
-                    {selectedKoreksiForPrint.siswa_nama} (
-                    {selectedKoreksiForPrint.siswa_info})
+                    {selectedKoreksiForPrint.siswa_nama}
+                    {selectedKoreksiForPrint.siswa_info
+                      ? ` — ${formatSiswaInfoPlain(selectedKoreksiForPrint.siswa_info)}`
+                      : ''}
                   </span>
                 </div>
                 <div className='flex justify-between'>
                   <span className='text-muted-foreground'>Jenis Masalah:</span>
                   <span className='font-semibold'>
-                    {selectedKoreksiForPrint.jenis_koreksi}
+                    {formatTableEnumLabel(selectedKoreksiForPrint.jenis_koreksi)}
                   </span>
                 </div>
                 {selectedKoreksiForPrint.transaksi_terkait_id && (
@@ -1134,8 +1339,8 @@ export function KoreksiBendaharaPage() {
                   <span>Jenis Perubahan:</span>
                   <span className='font-bold uppercase'>
                     {selectedKoreksiForPrint.arah === 'DEBIT'
-                      ? 'Pengurangan Saldo (-)'
-                      : 'Penambahan Saldo (+)'}
+                      ? 'Pengurangan Saldo'
+                      : 'Penambahan Saldo'}
                   </span>
                 </div>
                 <div className='flex justify-between'>
@@ -1190,7 +1395,7 @@ export function KoreksiBendaharaPage() {
             >
               Tutup
             </Button>
-            <Button onClick={() => window.print()} className='gap-1.5'>
+            <Button onClick={handlePrintBeritaAcara} className='gap-1.5'>
               <Printer className='h-4 w-4' />
               Cetak Dokumen
             </Button>
