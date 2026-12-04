@@ -50,7 +50,9 @@ import { ExportButton } from '@/components/export-button'
 import { formatDateTime, formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { escapeHtml } from '@/lib/utils'
+import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
+import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { type KartuSiswaMock } from '@/types/kantin'
 import { KoreksiMutasiModal } from './koreksi-mutasi-modal'
 import {
@@ -340,6 +342,24 @@ export function KoreksiBendaharaPage() {
     return transaksiList.filter((t) => t.status === 'DIKOREKSI').length
   }, [transaksiList])
 
+  const handleExportExcel = async () => {
+    if (filteredKoreksi.length === 0) {
+      toast.warning('Tidak ada data mutasi koreksi untuk diekspor')
+      return
+    }
+
+    try {
+      await laporanApi.eksporExcel({ jenis: 'KOREKSI_SALDO' })
+      toast.success('Ekspor Excel Berhasil', {
+        description: 'Laporan penyesuaian saldo (.xlsx) berhasil diunduh.',
+      })
+    } catch (err: unknown) {
+      toast.error('Gagal Ekspor Excel', {
+        description: getErrorMessage(err, 'Gagal mengekspor laporan penyesuaian saldo'),
+      })
+    }
+  }
+
   const handleExportPdf = () => {
     if (filteredKoreksi.length === 0) {
       toast.warning('Tidak ada data mutasi koreksi untuk diekspor')
@@ -614,6 +634,7 @@ export function KoreksiBendaharaPage() {
           </div>
           <div className='flex items-center gap-2'>
             <ExportButton
+              onExportExcel={handleExportExcel}
               onExportPdf={handleExportPdf}
               disabled={filteredKoreksi.length === 0}
               data-testid='btn-koreksi-export'
