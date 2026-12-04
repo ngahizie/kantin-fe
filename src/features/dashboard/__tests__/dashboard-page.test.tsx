@@ -120,7 +120,7 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
 
     // Memverifikasi card kecocokan uang menampilkan nominal saldo siswa dan status cocok dalam satu baris
     await expect.element(screen.getByText(/Rp\s*500\.000/).first()).toBeInTheDocument()
-    const cocokLabel = screen.getByText('Cocok', { exact: true })
+    const cocokLabel = screen.getByText('Cocok', { exact: true }).first()
     await expect.element(cocokLabel).toBeInTheDocument()
     await expect.element(screen.getByText(/• Selisih Rp\s*0/).first()).toBeInTheDocument()
 
@@ -136,6 +136,25 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
 
     await expect.element(screen.getByText('Belum dimuat')).toBeInTheDocument()
     await expect.element(screen.getByText('Cocok', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('menampilkan status Tidak Cocok saat saldo rekonsiliasi tidak seimbang (Issue #277)', async () => {
+    mockRole = 'bendahara'
+    vi.mocked(laporanApi.getRekonsiliasi).mockResolvedValueOnce({
+      seimbang: false,
+      selisih: 25000,
+      saldoMengendap: 500000,
+      penjualanBersih: 1500000,
+    } as never)
+
+    const screen = await render(<DashboardPage />)
+
+    await expect
+      .element(screen.getByText('Tidak Cocok', { exact: true }).first())
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Ada Selisih'))
+      .not.toBeInTheDocument()
   })
 
   it('menampilkan item menu riil dan pembeda siswa dari transaksi-keseluruhan tanpa kategori dummy untuk kepsek', async () => {

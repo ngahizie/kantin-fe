@@ -204,7 +204,7 @@ export const KepsekDashboard: React.FC = () => {
             rekonsiliasi
               ? isKasSeimbang
                 ? 'Cocok'
-                : 'Ada Selisih'
+                : 'Tidak Cocok'
               : rekonsiliasiStatus === 'loading'
                 ? 'Memuat...'
                 : 'Belum dimuat'

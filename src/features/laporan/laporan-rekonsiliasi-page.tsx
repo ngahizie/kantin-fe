@@ -244,7 +244,7 @@ export function LaporanRekonsiliasiPage() {
         metadata: {
           'Tanggal Cetak': formatDateTime(new Date()),
           'Periode Pengecekan': dateFilterLabel,
-          'Status Kecocokan': data.seimbang ? 'COCOK (SEIMBANG)' : 'TIDAK COCOK (ADA SELISIH)',
+          'Status Kecocokan': data.seimbang ? 'Cocok' : 'Tidak Cocok',
           'Total Selisih': formatRupiah(data.selisih),
           'Total Saldo Siswa (Titipan)': formatRupiah(data.saldoMengendap),
           'Total Penjualan Akhir': formatRupiah(data.penjualanBersih),
@@ -260,7 +260,7 @@ export function LaporanRekonsiliasiPage() {
         summaryRow: {
           no: '',
           pos: `Total (${exportRows.length} Pos)`,
-          arah: data.seimbang ? 'COCOK' : 'SELISIH',
+          arah: data.seimbang ? 'Cocok' : 'Tidak Cocok',
           nominal: rincianPos.reduce((acc, r) => acc + (r.nominal || 0), 0),
           keterangan: data.seimbang ? 'Selisih Rp 0' : `Selisih ${formatRupiah(data.selisih)}`,
         },
@@ -429,9 +429,7 @@ export function LaporanRekonsiliasiPage() {
                         data.seimbang ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                       }`}
                     >
-                      {data.seimbang
-                        ? 'Cocok (Selisih Rp 0)'
-                        : `Selisih: ${formatRupiah(data.selisih)}`}
+                      {data.seimbang ? 'Cocok' : 'Tidak Cocok'}
                     </span>
                   </div>
 
@@ -540,12 +538,12 @@ export function LaporanRekonsiliasiPage() {
                     data?.seimbang ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                   }`}
                 >
-                  {data?.seimbang ? 'COCOK (SEIMBANG)' : `SELISIH ${formatRupiah(data?.selisih || 0)}`}
+                  {data?.seimbang ? 'Cocok' : 'Tidak Cocok'}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   {data?.seimbang
-                    ? 'Hitungan klop, saldo uang masuk dan keluar sesuai'
-                    : 'Periksa fisik kas & catatan transaksi'}
+                    ? '• Tidak ada selisih'
+                    : `• Selisih ${formatRupiah(data?.selisih || 0)}`}
                 </p>
               </CardContent>
             </Card>
@@ -643,7 +641,9 @@ export function LaporanRekonsiliasiPage() {
                           {formatRupiah(filteredPos.reduce((acc, p) => acc + (p.nominal || 0), 0))}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {data?.seimbang ? 'Status Rekonsiliasi: Cocok' : `Selisih: ${formatRupiah(data?.selisih || 0)}`}
+                          {data?.seimbang
+                            ? 'Status Rekonsiliasi: Cocok'
+                            : 'Status Rekonsiliasi: Tidak Cocok'}
                         </TableCell>
                       </TableRow>
                     </TableFooter>

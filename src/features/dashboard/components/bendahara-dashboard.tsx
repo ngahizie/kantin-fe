@@ -201,7 +201,7 @@ export const BendaharaDashboard: React.FC = () => {
             rekonsiliasi
               ? isKasSeimbang
                 ? 'Cocok'
-                : 'Ada Selisih'
+                : 'Tidak Cocok'
               : rekonsiliasiStatus === 'loading'
                 ? 'Memuat...'
                 : 'Belum dimuat'
@@ -360,7 +360,7 @@ export const BendaharaDashboard: React.FC = () => {
                     isKasSeimbang ? 'COCOK' : 'ADA SELISIH'
                   )}`}
                 >
-                  {isKasSeimbang ? 'COCOK' : 'ADA SELISIH'}
+                  {isKasSeimbang ? 'Cocok' : 'Tidak Cocok'}
                 </Badge>
               </div>
               <div className='flex items-center justify-between text-xs'>
@@ -410,7 +410,7 @@ export const BendaharaDashboard: React.FC = () => {
               )}
             </div>
 
-            <div className='pt-2 flex gap-2'>
+            <div className='pt-2 grid grid-cols-1 gap-2 sm:grid-cols-2'>
               <Button asChild variant='outline' size='sm' className='w-full text-xs'>
                 <Link to='/saldo/koreksi'>Penyesuaian Saldo</Link>
               </Button>
