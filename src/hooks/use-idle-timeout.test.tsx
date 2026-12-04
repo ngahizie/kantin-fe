@@ -226,6 +226,7 @@ describe('useIdleTimeout (Issue #236)', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }))
 
     expect(verifySpy).toHaveBeenCalledTimes(1)
+    expect(verifySpy).toHaveBeenCalledWith()
 
     await vi.advanceTimersByTimeAsync(2_000)
     expect(assignSpy).not.toHaveBeenCalled()
@@ -262,6 +263,8 @@ describe('useIdleTimeout (Issue #236)', () => {
     await Promise.resolve()
 
     expect(verifySpy).toHaveBeenCalledTimes(2)
+    expect(verifySpy).toHaveBeenNthCalledWith(1, { skipIdleActivity: true })
+    expect(verifySpy).toHaveBeenNthCalledWith(2, { skipIdleActivity: true })
     expect(useAuthStore.getState().auth.isAuthenticated()).toBe(true)
     expect(useIdleDialogStore.getState().open).toBe(false)
 
@@ -359,42 +362,5 @@ describe('useIdleTimeout (Issue #236)', () => {
     await vi.advanceTimersByTimeAsync(110_000)
     expect(useIdleDialogStore.getState().open).toBe(true)
     expect(useAuthStore.getState().auth.accessToken).toBe('')
-  })
-
-  it('memperbarui remainingSeconds saat mount, aktivitas lokal, storage tab lain, 0 saat expired, dan null saat unmount', async () => {
-    const screen = await render(<IdleHarness />)
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(120)
-
-    await vi.advanceTimersByTimeAsync(5_000)
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(115)
-
-    // Aktivitas lokal mereset remainingSeconds penuh
-    window.dispatchEvent(
-      new PointerEvent('pointermove', { clientX: 140, clientY: 140 })
-    )
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(120)
-
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(110)
-
-    // Sinkronisasi storage dari tab lain mereset remainingSeconds kembali ke 120
-    const tabLainAt = Date.now()
-    writeSharedIdleActivityAt(tabLainAt)
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: IDLE_LAST_ACTIVITY_STORAGE_KEY,
-        newValue: String(tabLainAt),
-      })
-    )
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(120)
-
-    // Lewati batas idle penuh → remainingSeconds menjadi 0
-    await vi.advanceTimersByTimeAsync(120_000)
-    expect(useIdleDialogStore.getState().open).toBe(true)
-    expect(useIdleDialogStore.getState().remainingSeconds).toBe(0)
-
-    // Unmount membersihkan remainingSeconds menjadi null
-    await screen.unmount()
-    expect(useIdleDialogStore.getState().remainingSeconds).toBeNull()
   })
 })

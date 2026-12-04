@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import '@/styles/index.css'
-import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { KasirLayout } from './kasir-layout'
 
 let mockCurrentRole = 'kasir'
@@ -48,11 +47,6 @@ describe('KasirLayout Navigasi & Proteksi Peran', () => {
     mockCurrentRole = 'kasir'
     mockUserRole = 'kasir'
     mockUserRoles = ['PETUGAS']
-    useIdleDialogStore.getState().setRemainingSeconds(null)
-  })
-
-  afterEach(() => {
-    useIdleDialogStore.getState().setRemainingSeconds(null)
   })
 
   it('menyembunyikan tombol Kembali ke Dashboard ketika peran adalah kasir POS', async () => {
@@ -100,12 +94,13 @@ describe('KasirLayout Navigasi & Proteksi Peran', () => {
     expect(headerRect.right).toBeCloseTo(window.innerWidth, 0)
   })
 
-  it('tidak menyebabkan overflow horizontal pada header kasir di viewport 360px saat timer sesi aktif', async () => {
+  it('tidak menyebabkan overflow horizontal pada header kasir di viewport 360px', async () => {
     await page.viewport(360, 800)
     const screen = await render(<KasirLayout />)
 
-    const badge = screen.getByTestId('idle-session-timer')
-    await expect.element(badge).toBeInTheDocument()
+    expect(
+      screen.container.querySelector('[data-testid="idle-session-timer"]')
+    ).toBeNull()
 
     const headerEl = screen.container.querySelector('header')!
     expect(headerEl).not.toBeNull()

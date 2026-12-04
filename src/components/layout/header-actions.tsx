@@ -1,11 +1,9 @@
-import { IdleTimerBadge } from '@/components/idle-timer-badge'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { ThemeSwitch } from '@/components/theme-switch'
 
 export function HeaderActions() {
   return (
     <div className='ms-auto flex shrink-0 items-center gap-3'>
-      <IdleTimerBadge />
       <ThemeSwitch />
       <ProfileDropdown />
     </div>
