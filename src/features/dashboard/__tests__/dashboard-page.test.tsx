@@ -257,7 +257,7 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
     })
   })
 
-  it('menampilkan status REFUND (bukan VOID) untuk transaksi kasir yang dibatalkan', async () => {
+  it('menampilkan status Refund (bukan VOID) untuk transaksi kasir yang dibatalkan', async () => {
     mockRole = 'pengelola'
     vi.mocked(laporanApi.getRiwayatTransaksiKeseluruhan).mockResolvedValueOnce([
       {
@@ -280,10 +280,37 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
     ])
 
     const screen = await render(<DashboardPage />)
-    const refundBadge = screen.getByText('REFUND', { exact: true })
+    const refundBadge = screen.getByText('Refund', { exact: true })
     await expect.element(refundBadge).toBeInTheDocument()
     await expect.element(refundBadge).toHaveClass('text-rose-700')
     await expect.element(screen.getByText('VOID', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('memformat jenis transaksi mentah (TOPUP_TUNAI -> Top-up Tunai) pada tabel dashboard bendahara', async () => {
+    mockRole = 'bendahara'
+    vi.mocked(laporanApi.getRiwayatTransaksiKeseluruhan).mockResolvedValueOnce([
+      {
+        id: '990011',
+        waktu: '2026-11-10T13:55:00+07:00',
+        jenis: 'TOPUP_TUNAI',
+        arah: 'KREDIT',
+        nominal: 50000,
+        saldoSetelah: 100000,
+        titikKasir: 'TU Sekolah',
+        petugas: 'Staf TU',
+        referensiId: 'TOP-001',
+        keterangan: 'Topup Tunai',
+        items: [],
+        siswaId: 207,
+        siswaNama: 'Ahmad',
+        siswaNis: '207',
+        siswaKelas: '8A',
+      },
+    ])
+
+    const screen = await render(<DashboardPage />)
+    await expect.element(screen.getByText('Top-up Tunai', { exact: true })).toBeInTheDocument()
+    await expect.element(screen.getByText('TOPUP_TUNAI', { exact: true })).not.toBeInTheDocument()
   })
 
   it('menyembunyikan metrik Stok Menipis dan menampilkan Status Titik Kasir untuk peran admin (PRD §9.5)', async () => {

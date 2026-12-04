@@ -31,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay, formatTableEnumLabel } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
@@ -39,7 +39,7 @@ import type { MenuItem } from '@/features/katalog/types'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { stokApi } from './api/stok-api'
 import { logStokAuditEvent } from './api/stok-audit'
-import { parseSafeMenuId, formatJenisMutasi, getStokExportMetadata } from './stok-utils'
+import { parseSafeMenuId, getStokExportMetadata } from './stok-utils'
 import { sanitizeStokErrorMessage } from './stok-error'
 import type { RiwayatStokItem } from './types'
 
@@ -189,7 +189,7 @@ export function KartuStokPage() {
         waktu: formatDateTime(r.waktu),
         referensiId: r.referensiId,
         menu: r.menuNama || `Menu #${r.menuId}`,
-        jenis: formatJenisMutasi(r.jenis),
+        jenis: formatTableEnumLabel(r.jenis),
         arah: r.arah,
         qty: `${r.arah === 'MASUK' ? '+' : '-'}${r.qty}`,
         stokSetelah: r.stokSetelah,
@@ -472,7 +472,7 @@ export function KartuStokPage() {
                                   item.arah
                                 )}`}
                               >
-                                {formatJenisMutasi(item.jenis)}
+                                {formatTableEnumLabel(item.jenis)}
                               </Badge>
                             </TableCell>
                             <TableCell className='text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums'>

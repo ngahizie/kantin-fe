@@ -32,7 +32,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatDateTime, formatRupiah } from '@/lib/formatters'
+import { formatDateTime, formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import {
@@ -618,7 +618,7 @@ export function LaporanRekonsiliasiPage() {
                                   : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300'
                               }`}
                             >
-                              {posItem.arah}
+                              {formatTableEnumLabel(posItem.arah)}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-mono font-bold text-sm tabular-nums">

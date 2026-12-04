@@ -240,3 +240,82 @@ export function getInitials(name?: string | null): string {
   }
   return parts[0].slice(0, 2).toUpperCase()
 }
+
+const TABLE_ENUM_LABELS: Record<string, string> = {
+  TOPUP_TUNAI: 'Top-up Tunai',
+  TOPUP_ONLINE: 'Top-up Online',
+  TOPUP_VA: 'Top-up VA',
+  TOPUP: 'Top-up',
+  BELANJA: 'Belanja',
+  PENJUALAN: 'Penjualan',
+  PENJUALAN_VOID: 'Refund Penjualan',
+  KOREKSI: 'Koreksi',
+  SALAH_INPUT_TOPUP: 'Salah Topup TU',
+  PEMBALIK_TRANSAKSI_KASIR: 'Pembalik Kasir Sesi Tutup',
+  PENYESUAIAN_AUDIT: 'Penyesuaian Audit',
+  PENYESUAIAN_SALDO: 'Penyesuaian Saldo',
+  TRANSFER: 'Transfer',
+  REFUND: 'Refund',
+  VOID: 'Refund',
+  TRANSAKSI: 'Transaksi',
+  SUKSES: 'Sukses',
+  BERHASIL: 'Berhasil',
+  PENDING: 'Menunggu',
+  MENUNGGU: 'Menunggu',
+  GAGAL: 'Gagal',
+  BATAL: 'Batal',
+  DIBATALKAN: 'Dibatalkan',
+  SELESAI: 'Selesai',
+  BELUM_SETOR: 'Belum Setor',
+  SUDAH_SETOR: 'Sudah Setor',
+  MENUNGGU_KONFIRMASI: 'Menunggu Konfirmasi',
+  TERKONFIRMASI: 'Terkonfirmasi',
+  SELISIH: 'Selisih',
+  BARANG_MASUK: 'Barang Masuk',
+  BARANG_KELUAR: 'Barang Keluar',
+  BARANG_RUSAK: 'Barang Rusak',
+  OPNAME_MASUK: 'Opname Masuk',
+  OPNAME_KELUAR: 'Opname Keluar',
+  STOK_AWAL: 'Stok Awal',
+  TUNAI: 'Tunai',
+  NON_TUNAI: 'Non Tunai',
+  TRANSFER_BANK: 'Transfer Bank',
+  SALDO_SISWA: 'Saldo Siswa',
+  DEBIT: 'Debit',
+  KREDIT: 'Kredit',
+  MASUK: 'Masuk',
+  KELUAR: 'Keluar',
+  AKTIF: 'Aktif',
+  NONAKTIF: 'Nonaktif',
+  BLOCKED: 'Diblokir',
+  TERBUKA: 'Terbuka',
+  TERTUTUP: 'Tertutup',
+}
+
+/**
+ * Format kode enum / status mentah dari database (mis. TOPUP_TUNAI, BELUM_SETOR)
+ * menjadi label ramah pengguna tanpa karakter `_` atau `-` mentah.
+ */
+export function formatTableEnumLabel(
+  value?: string | null,
+  fallback = '-'
+): string {
+  if (!value) return fallback
+  const trimmed = value.trim()
+  if (!trimmed) return fallback
+
+  const normalizedKey = trimmed.toUpperCase().replace(/[\s-]+/g, '_')
+  if (TABLE_ENUM_LABELS[normalizedKey]) {
+    return TABLE_ENUM_LABELS[normalizedKey]
+  }
+
+  // Fallback: ganti separator _ / - menjadi spasi lalu Title Case per kata
+  const cleaned = trimmed.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!cleaned) return fallback
+
+  return cleaned
+    .toLowerCase()
+    .split(' ')
+    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : ''))
+    .join(' ')
+}

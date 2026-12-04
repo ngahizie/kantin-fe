@@ -29,7 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import apiClient from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
 import { TableToolbar } from '@/components/data-table'
-import { formatRupiah } from '@/lib/formatters'
+import { formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
 import { type SiswaNonaktifMock } from '@/types/kantin'
 import { RefundOrangTuaModal } from './refund-orang-tua-modal'
 import { PindahSaldoModal } from './pindah-saldo-modal'
@@ -731,7 +731,7 @@ export function RefundSiswaKeluarPage() {
                                       : 'rounded-full border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
                                   }
                                 >
-                                  {isTrf ? 'Pindah ke Saudara' : `Refund (${info?.metode || 'Tunai'})`}
+                                  {isTrf ? 'Pindah ke Saudara' : `Refund (${formatTableEnumLabel(info?.metode || 'Tunai')})`}
                                 </Badge>
                                 <p className='text-[10px] text-muted-foreground font-mono mt-1 tabular-nums'>
                                   Ref: {info?.referensi_id || '-'}

@@ -32,7 +32,7 @@ import {
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import apiClient from '@/lib/api-client'
-import { formatTimeWithZone } from '@/lib/formatters'
+import { formatTableEnumLabel, formatTimeWithZone } from '@/lib/formatters'
 import {
   CATEGORY_COLORS,
   formatRupiah,
@@ -472,8 +472,8 @@ export const BendaharaDashboard: React.FC = () => {
                           </div>
                         </TableCell>
                         <TableCell className='py-3 font-semibold text-foreground'>
-                          <Badge variant='outline' className='rounded-full px-2 py-0 text-[10px] uppercase font-mono'>
-                            {tx.jenis || 'TRANSAKSI'}
+                          <Badge variant='outline' className='rounded-full px-2.5 py-0.5 text-xs font-medium'>
+                            {formatTableEnumLabel(tx.jenis, 'Transaksi')}
                           </Badge>
                         </TableCell>
                         <TableCell className='py-3'>
@@ -494,11 +494,11 @@ export const BendaharaDashboard: React.FC = () => {
                         <TableCell className='text-center pe-6 py-3'>
                           <Badge
                             variant='outline'
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide ${getStatusBadgeClass(
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(
                               tx.jenis === 'VOID' ? 'REFUND' : 'SUKSES'
                             )}`}
                           >
-                            {tx.jenis === 'VOID' ? 'REFUND' : 'SUKSES'}
+                            {formatTableEnumLabel(tx.jenis === 'VOID' ? 'REFUND' : 'SUKSES')}
                           </Badge>
                         </TableCell>
                       </TableRow>

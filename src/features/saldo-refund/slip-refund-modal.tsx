@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { formatRupiah, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatDateTime, formatTableEnumLabel } from '@/lib/formatters'
 import type { RefundSlipData } from './types'
 
 interface SlipRefundModalProps {
@@ -86,7 +86,7 @@ export function SlipRefundModal({
                   : 'rounded-full border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
               }
             >
-              {isTransfer ? 'Transfer Antar Saudara' : `Refund Ortu (${slipData.metode})`}
+              {isTransfer ? 'Transfer Antar Saudara' : `Refund Ortu (${formatTableEnumLabel(slipData.metode)})`}
             </Badge>
           </div>
 

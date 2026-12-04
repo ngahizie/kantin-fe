@@ -41,7 +41,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatDateTime, getInitials } from '@/lib/formatters'
+import { formatRupiah, formatDateTime, formatTableEnumLabel, getInitials } from '@/lib/formatters'
 import { escapeHtml, isSafeImageUrl } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { getErrorMessage } from '@/lib/validation-error'
@@ -997,7 +997,7 @@ export function LaporanRiwayatSiswaPage() {
                                   : 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300'
                               }`}
                             >
-                              {trx.jenis === 'VOID' ? 'REFUND' : trx.jenis}
+                              {formatTableEnumLabel(trx.jenis === 'VOID' ? 'REFUND' : trx.jenis)}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs">

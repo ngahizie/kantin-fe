@@ -30,7 +30,7 @@ import {
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
-import { formatTimeWithZone } from '@/lib/formatters'
+import { formatTableEnumLabel, formatTimeWithZone } from '@/lib/formatters'
 import {
   formatRupiah,
   getLast7Days,
@@ -544,8 +544,8 @@ export const PengelolaDashboard: React.FC = () => {
                         {formatRupiah(trx.total)}
                       </TableCell>
                       <TableCell className='text-center pe-6 py-3'>
-                        <Badge variant='outline' className={`rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide ${getStatusBadgeClass(trx.status)}`}>
-                          {trx.status}
+                        <Badge variant='outline' className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(trx.status)}`}>
+                          {formatTableEnumLabel(trx.status)}
                         </Badge>
                       </TableCell>
                     </TableRow>
