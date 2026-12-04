@@ -31,7 +31,7 @@ import {
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import apiClient from '@/lib/api-client'
-import { formatTimeWithZone } from '@/lib/formatters'
+import { formatTableEnumLabel, formatTimeWithZone } from '@/lib/formatters'
 import {
   DASHBOARD_SINGLE_BAR_COLOR,
   formatRupiah,
@@ -344,9 +344,9 @@ export const TuDashboard: React.FC = () => {
                         <TableCell className='text-center pe-6 py-3'>
                           <Badge
                             variant='outline'
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide ${getStatusBadgeClass(st.status)}`}
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(st.status)}`}
                           >
-                            {st.status}
+                            {formatTableEnumLabel(st.status)}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -425,9 +425,9 @@ export const TuDashboard: React.FC = () => {
                       <TableCell className='text-center pe-6 py-3'>
                         <Badge
                           variant='outline'
-                          className='rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          className='rounded-full px-2.5 py-0.5 text-xs font-medium border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
                         >
-                          SUKSES
+                          Sukses
                         </Badge>
                       </TableCell>
                     </TableRow>

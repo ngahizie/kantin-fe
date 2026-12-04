@@ -32,7 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDateTime, formatNumber, formatRupiah, formatStokDisplay } from '@/lib/formatters'
+import { formatDateTime, formatNumber, formatRupiah, formatStokDisplay, formatTableEnumLabel } from '@/lib/formatters'
 import { stokApi } from '../stok/api/stok-api'
 import type { RiwayatStokItem } from '../stok/types'
 import { katalogApi } from './api/katalog-api'
@@ -533,7 +533,7 @@ function MenuDetailContent({ menuId, idMenu, idValid }: MenuDetailContentProps) 
                                     item.arah
                                   )}`}
                                 >
-                                  {item.jenis.replace(/_/g, ' ')}
+                                  {formatTableEnumLabel(item.jenis)}
                                 </Badge>
                               </TableCell>
                               <TableCell className='text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums'>

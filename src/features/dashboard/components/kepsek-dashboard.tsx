@@ -30,6 +30,7 @@ import {
   DashboardChartTooltip,
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
+import { formatTableEnumLabel } from '@/lib/formatters'
 import {
   DASHBOARD_SINGLE_BAR_COLOR,
   formatRupiah,
@@ -401,8 +402,8 @@ export const KepsekDashboard: React.FC = () => {
                         {formatRupiah(trx.total)}
                       </TableCell>
                       <TableCell className='text-center pe-6 py-3'>
-                        <Badge variant='outline' className={`rounded-full px-2.5 py-0.5 text-xs font-medium uppercase tracking-wide ${getStatusBadgeClass(trx.status)}`}>
-                          {trx.status}
+                        <Badge variant='outline' className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadgeClass(trx.status)}`}>
+                          {formatTableEnumLabel(trx.status)}
                         </Badge>
                       </TableCell>
                     </TableRow>

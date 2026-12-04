@@ -11,6 +11,7 @@ import {
   getTimezoneSuffix,
   formatWeekdayShort,
   formatMonthShort,
+  formatTableEnumLabel,
   DEFAULT_TIMEZONE,
 } from './formatters'
 
@@ -96,5 +97,18 @@ describe('formatters', () => {
 
   it('DEFAULT_TIMEZONE bernilai Asia/Jakarta', () => {
     expect(DEFAULT_TIMEZONE).toBe('Asia/Jakarta')
+  })
+
+  it('formatTableEnumLabel memformat enum database menjadi label ramah pengguna tanpa _ atau -', () => {
+    expect(formatTableEnumLabel('TOPUP_TUNAI')).toBe('Top-up Tunai')
+    expect(formatTableEnumLabel('TOPUP_ONLINE')).toBe('Top-up Online')
+    expect(formatTableEnumLabel('KOREKSI')).toBe('Koreksi')
+    expect(formatTableEnumLabel('TRANSFER')).toBe('Transfer')
+    expect(formatTableEnumLabel('BELUM_SETOR')).toBe('Belum Setor')
+    expect(formatTableEnumLabel('MENUNGGU_KONFIRMASI')).toBe('Menunggu Konfirmasi')
+    expect(formatTableEnumLabel('BARANG_MASUK')).toBe('Barang Masuk')
+    expect(formatTableEnumLabel('CUSTOM_STATUS-BARU')).toBe('Custom Status Baru')
+    expect(formatTableEnumLabel(null)).toBe('-')
+    expect(formatTableEnumLabel(undefined, 'Transaksi')).toBe('Transaksi')
   })
 })
