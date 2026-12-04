@@ -51,7 +51,7 @@ interface AuthState {
     resetAccessToken: () => void
     reset: () => void
     signOut: () => Promise<void>
-    verifySession: () => Promise<boolean>
+    verifySession: (options?: { skipIdleActivity?: boolean }) => Promise<boolean>
     isAuthenticated: () => boolean
     hasRole: (allowedRoles: UserRole[], requiredReports?: string[]) => boolean
   }
@@ -217,7 +217,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         get().auth.reset()
       },
 
-      verifySession: async () => {
+      verifySession: async (options?: { skipIdleActivity?: boolean }) => {
         const token = get().auth.accessToken || parseStoredToken()
         if (!token || !get().auth.isAuthenticated()) {
           get().auth.reset()
@@ -229,6 +229,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
             timeout: 5000,
             silent: true,
             skipToast: true,
+            ...(options?.skipIdleActivity ? { skipIdleActivity: true } : {}),
           })
 
           if (res.status === 200) {

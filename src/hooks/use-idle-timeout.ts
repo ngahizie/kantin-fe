@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import {
   API_ACTIVITY_EVENT,
-  DEFAULT_IDLE_TIMEOUT_SECONDS,
   IDLE_LAST_ACTIVITY_STORAGE_KEY,
   readSharedIdleActivityAt,
   shouldCountPointerMove,
@@ -32,22 +31,6 @@ const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
 ]
 
 /**
- * Hitung dan simpan sisa detik sesi idle ke `useIdleDialogStore`.
- *
- * @param aktivitasMs cap waktu aktivitas terakhir (epoch ms)
- * @param nowMs cap waktu sekarang (epoch ms)
- */
-function syncIdleCountdown(aktivitasMs: number, nowMs: number): void {
-  const idleDetik =
-    typeof useAuthStore.getState === 'function'
-      ? Math.max(1, useAuthStore.getState().auth.idleTimeoutSeconds)
-      : DEFAULT_IDLE_TIMEOUT_SECONDS
-  const batasMs = idleDetik * 1000
-  const sisaDetik = Math.max(0, Math.ceil((aktivitasMs + batasMs - nowMs) / 1000))
-  useIdleDialogStore.getState().setRemainingSeconds(sisaDetik)
-}
-
-/**
  * Auto-logout idle untuk semua peran.
  *
  * Timer mulai ketika layout terautentikasi dipasang, yaitu setelah pengguna
@@ -73,7 +56,6 @@ export function useIdleTimeout() {
     aktivitasTerakhir.current = sekarang
     sudahPeringatan.current = false
     sudahExpired.current = false
-    syncIdleCountdown(sekarang, sekarang)
     if (sekarang - sharedWriteTerakhir.current >= SHARED_ACTIVITY_SYNC_THROTTLE_MS) {
       sharedWriteTerakhir.current = sekarang
       writeSharedIdleActivityAt(sekarang)
@@ -93,7 +75,6 @@ export function useIdleTimeout() {
     writeSharedIdleActivityAt(awal)
     sudahPeringatan.current = false
     sudahExpired.current = false
-    syncIdleCountdown(awal, awal)
 
     const handleEventBiasa = () => {
       catatAktivitas(true)
@@ -128,8 +109,8 @@ export function useIdleTimeout() {
       if (document.visibilityState !== 'visible') return
       if (useIdleDialogStore.getState().open) return
       if (typeof useAuthStore.getState !== 'function') return
-      // Hanya verifikasi validitas sesi ke server (401 -> reset/dialog); respons 200 tidak boleh mereset countdown.
-      void useAuthStore.getState().auth.verifySession()
+      // Hanya verifikasi validitas sesi ke server (401 -> reset/dialog) tanpa memperpanjang TTL idle di backend.
+      void useAuthStore.getState().auth.verifySession({ skipIdleActivity: true })
     }
     document.addEventListener('visibilitychange', saatTerlihat)
 
@@ -142,7 +123,6 @@ export function useIdleTimeout() {
         aktivitasTerakhir.current = Math.min(candidateMs, nowMs)
         sudahPeringatan.current = false
         sudahExpired.current = false
-        syncIdleCountdown(aktivitasTerakhir.current, nowMs)
       }
     }
 
@@ -162,7 +142,6 @@ export function useIdleTimeout() {
       if (!auth.isAuthenticated()) return
       const now = Date.now()
       sinkronkanDariShared(readSharedIdleActivityAt(), now)
-      syncIdleCountdown(aktivitasTerakhir.current, now)
       const batasMs = Math.max(1, auth.idleTimeoutSeconds) * 1000
       const status = statusIdle(aktivitasTerakhir.current, now, batasMs)
 
@@ -180,7 +159,6 @@ export function useIdleTimeout() {
 
       if (status === 'expired') {
         sudahExpired.current = true
-        useIdleDialogStore.getState().setRemainingSeconds(0)
         if (!useIdleDialogStore.getState().open) {
           const { holderName, roleLabel } = captureSessionHolder({
             name: auth.user?.nama || auth.user?.username,
@@ -202,7 +180,6 @@ export function useIdleTimeout() {
       document.removeEventListener('visibilitychange', saatTerlihat)
       window.removeEventListener('storage', handleStorageActivity)
       window.clearInterval(timer)
-      useIdleDialogStore.getState().setRemainingSeconds(null)
     }
   }, [catatAktivitas])
 }
