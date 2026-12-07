@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { toast } from 'sonner'
 import { IdleTimeoutDialog } from '@/components/idle-timeout-dialog'
+import { Toaster } from '@/components/ui/sonner'
 import {
   clearSharedIdleActivityAt,
   IDLE_LAST_ACTIVITY_STORAGE_KEY,
@@ -77,6 +78,7 @@ describe('useIdleTimeout (Issue #236)', () => {
   })
 
   afterEach(() => {
+    toast.dismiss()
     clearSharedIdleActivityAt()
     useIdleDialogStore.getState().closeDialog()
     vi.useRealTimers()
@@ -362,5 +364,84 @@ describe('useIdleTimeout (Issue #236)', () => {
     await vi.advanceTimersByTimeAsync(110_000)
     expect(useIdleDialogStore.getState().open).toBe(true)
     expect(useAuthStore.getState().auth.accessToken).toBe('')
+  })
+
+  it('menutup notifikasi peringatan idle otomatis setelah 15 detik, saat ada aktivitas kembali, dan saat sesi berakhir/unmount', async () => {
+    const warningSpy = vi.spyOn(toast, 'warning').mockImplementation(() => 'idle-session-warning')
+    const dismissSpy = vi.spyOn(toast, 'dismiss').mockImplementation(() => 'idle-session-warning')
+
+    const screen = await render(<IdleHarness />)
+
+    // Masuk masa peringatan (sisa 60 detik)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(warningSpy).toHaveBeenCalledWith(
+      'Sesi akan berakhir dalam 60 detik. Gerakkan mouse atau tekan tombol untuk tetap masuk.',
+      expect.objectContaining({
+        id: 'idle-session-warning',
+        duration: 15_000,
+      })
+    )
+    expect(dismissSpy).not.toHaveBeenCalled()
+
+    // Fallback timer menutup paksa tepat setelah 15 detik
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(dismissSpy).toHaveBeenCalledWith('idle-session-warning')
+
+    // Aktivitas pengguna mereset status; bila nanti idle lagi, notifikasi memakai ID tunggal yang sama dan langsung ditutup saat aktivitas baru muncul
+    dismissSpy.mockClear()
+    warningSpy.mockClear()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(warningSpy).toHaveBeenCalledTimes(1)
+    expect(dismissSpy).not.toHaveBeenCalled()
+
+    // Aktivitas mouse >= 10px saat peringatan masih tampil langsung menutup notifikasi
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 200 }))
+    expect(dismissSpy).toHaveBeenCalledWith('idle-session-warning')
+
+    // Simulasikan tab tidur/ter-throttle hingga sisa 10 detik lalu mencapai expired: notifikasi harus menutup dan tidak tertinggal di belakang dialog
+    dismissSpy.mockClear()
+    warningSpy.mockClear()
+    vi.setSystemTime(Date.now() + 109_000)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(warningSpy).toHaveBeenCalledWith(
+      'Sesi akan berakhir dalam 10 detik. Gerakkan mouse atau tekan tombol untuk tetap masuk.',
+      expect.objectContaining({
+        id: 'idle-session-warning',
+        duration: 10_000,
+      })
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(useIdleDialogStore.getState().open).toBe(true)
+    expect(dismissSpy).toHaveBeenCalledWith('idle-session-warning')
+
+    await screen.unmount()
+  })
+
+  it('menghilangkan elemen toast Sonner dari DOM setelah durasi auto-close meski pointer sempat hover di atas toast', async () => {
+    const screen = await render(
+      <>
+        <IdleHarness />
+        <Toaster duration={5000} />
+      </>
+    )
+
+    // Munculkan toast peringatan pada sisa 60 detik
+    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(50)
+
+    await expect
+      .element(screen.getByText(/Sesi akan berakhir dalam 60 detik\./))
+      .toBeInTheDocument()
+
+    // Simulasikan kursor berhenti di atas kontainer toast (expanded=true mem-pause timer internal Sonner)
+    const toastList = screen.container.querySelector('[data-sonner-toaster]')
+    toastList?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
+    toastList?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
+
+    // Lewati 15 detik + animasi unmount Sonner (200ms): fallback timer memastikan toast tetap hilang dari DOM
+    await vi.advanceTimersByTimeAsync(15_500)
+    expect(screen.container.textContent).not.toContain('Sesi akan berakhir dalam 60 detik.')
   })
 })
