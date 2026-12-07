@@ -45,12 +45,6 @@ import {
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
 import { pengaturanApi } from './api/pengaturan-api'
 import { TitikKasirFormModal } from './titik-kasir-form-modal'
-import {
-  addDeletedTitikKasirId,
-  cleanupDeletedTitikKasirIds,
-  getDeletedTitikKasirIds,
-  removeDeletedTitikKasirId,
-} from './deleted-titik-kasir'
 import type { TitikKasir, TitikKasirFormValues } from './types'
 
 export const TitikKasirPage: React.FC = () => {
@@ -76,11 +70,7 @@ export const TitikKasirPage: React.FC = () => {
       setLoading(true)
       setLoadError(null)
       const data = await pengaturanApi.getTitikKasirList()
-      const activeIds = data.filter((item) => item.aktif).map((item) => item.id)
-      cleanupDeletedTitikKasirIds(activeIds)
-      const deletedIds = getDeletedTitikKasirIds()
-      const availableData = data.filter((item) => !deletedIds.includes(item.id))
-      setTitikList(availableData)
+      setTitikList(data)
       await fetchTitikKasir()
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } }
@@ -99,12 +89,8 @@ export const TitikKasirPage: React.FC = () => {
         setLoading(true)
         setLoadError(null)
         const data = await pengaturanApi.getTitikKasirList()
-        const activeIds = data.filter((item) => item.aktif).map((item) => item.id)
-        cleanupDeletedTitikKasirIds(activeIds)
-        const deletedIds = getDeletedTitikKasirIds()
-        const availableData = data.filter((item) => !deletedIds.includes(item.id))
         if (isMounted) {
-          setTitikList(availableData)
+          setTitikList(data)
           setLoading(false)
         }
         await fetchTitikKasir()
@@ -162,11 +148,9 @@ export const TitikKasirPage: React.FC = () => {
       setIsSubmitting(true)
       if (editingItem) {
         await pengaturanApi.updateTitikKasir(editingItem.id, values)
-        removeDeletedTitikKasirId(editingItem.id)
         toast.success(`Titik kasir "${values.nama}" berhasil diperbarui`)
       } else {
         const created = await pengaturanApi.createTitikKasir(values)
-        removeDeletedTitikKasirId(created.id)
         toast.success(`Titik kasir baru "${created.nama}" berhasil dibuat`)
       }
       setIsFormOpen(false)
@@ -203,7 +187,6 @@ export const TitikKasirPage: React.FC = () => {
     try {
       setIsDeleting(true)
       await pengaturanApi.deleteTitikKasir(idToDelete)
-      addDeletedTitikKasirId(idToDelete)
       setTitikList((prev) => prev.filter((item) => item.id !== idToDelete))
       toast.success(`Titik kasir "${namaToDelete}" berhasil dihapus`)
       setDeletingItem(null)
