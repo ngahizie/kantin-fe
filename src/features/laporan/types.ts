@@ -431,6 +431,7 @@ export type JenisLaporanEkspor =
   | 'BARANG_MASUK'
   | 'PEMBATALAN'
   | 'KARTU_STOK'
+  | 'MUTASI_STOK'
   | 'SETORAN_TU'
   | 'PER_SISWA'
   | 'RIWAYAT_TRANSAKSI'

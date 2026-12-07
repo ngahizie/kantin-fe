@@ -153,19 +153,47 @@ export function KartuStokPage() {
   }, [riwayat])
 
   const handleExportExcel = async () => {
-    if (!selectedMenuId) return
+    if (riwayat.length === 0) {
+      toast.warning('Tidak ada data mutasi untuk diekspor')
+      return
+    }
     if (isExportingRef.current) return
     isExportingRef.current = true
     setIsExporting(true)
     try {
-      await laporanApi.eksporExcel({
-        jenis: 'KARTU_STOK',
+      const exportMeta = getStokExportMetadata(selectedMenuId, riwayat[0]?.menuNama)
+      if (selectedMenuId) {
+        await laporanApi.eksporExcel({
+          jenis: 'KARTU_STOK',
+          menuId: selectedMenuId,
+        })
+      } else {
+        await laporanApi.eksporExcel({
+          jenis: 'MUTASI_STOK',
+        })
+      }
+
+      void logStokAuditEvent({
+        action: 'STOK_EXPORT_EXCEL',
         menuId: selectedMenuId,
+        detail: {
+          totalBaris: riwayat.length,
+          cakupan: exportMeta.cakupan,
+          menuId: selectedMenuId ?? null,
+        },
       })
-      toast.success('Ekspor Excel Kartu Stok berhasil diunduh')
+
+      toast.success(
+        selectedMenuId
+          ? 'Ekspor Excel Kartu Stok berhasil diunduh'
+          : 'Ekspor Excel Mutasi Stok berhasil diunduh'
+      )
     } catch (err: unknown) {
       toast.error('Gagal Ekspor Excel', {
-        description: getErrorMessage(err, 'Gagal mengekspor kartu stok'),
+        description: getErrorMessage(
+          err,
+          selectedMenuId ? 'Gagal mengekspor kartu stok' : 'Gagal mengekspor mutasi stok'
+        ),
       })
     } finally {
       isExportingRef.current = false
@@ -311,7 +339,7 @@ export function KartuStokPage() {
             </Select>
 
             <ExportButton
-              onExportExcel={selectedMenuId ? handleExportExcel : undefined}
+              onExportExcel={handleExportExcel}
               onExportPdf={handleExportPdf}
               disabled={riwayat.length === 0 || isExporting}
               data-testid='btn-kartu-stok-export'
