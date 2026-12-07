@@ -57,23 +57,6 @@ export const refundOrangTuaSchema = z.object({
   }
 )
 
-export const pindahSaldoSchema = z.object({
-  siswaAsalId: z.number().int().positive('ID siswa asal tidak valid'),
-  siswaTujuanId: z.number().int().positive('Pilih saudara kandung yang aktif'),
-  nominal: z.number().int().positive('Nominal saldo yang dipindahkan harus lebih dari 0'),
-  beritaAcara: z
-    .string()
-    .trim()
-    .min(5, 'Berita acara/keterangan pemindahan minimal 5 karakter')
-    .max(255, 'Berita acara maksimal 255 karakter'),
-}).refine(
-  (data) => data.siswaAsalId !== data.siswaTujuanId,
-  {
-    message: 'Siswa penerima tidak boleh sama dengan siswa asal',
-    path: ['siswaTujuanId'],
-  }
-)
-
 export interface RefundSlipData {
   type: 'REFUND_ORTU' | 'TRANSFER_SAUDARA'
   ref_no: string
