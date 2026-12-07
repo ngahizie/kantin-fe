@@ -21,6 +21,10 @@ const HEARTBEAT_THROTTLE_MS = 30_000
 const SHARED_ACTIVITY_SYNC_THROTTLE_MS = 1_000
 /** Tiap berapa ms status idle dihitung (1 detik untuk presisi batas). */
 const CEK_INTERVAL_MS = 1_000
+/** ID tunggal toast peringatan idle agar tidak menumpuk di layar. */
+const IDLE_WARNING_TOAST_ID = 'idle-session-warning'
+/** Lama tampil maksimum toast peringatan idle sebelum ditutup paksa (ms). */
+const IDLE_WARNING_TOAST_DURATION_MS = 15_000
 
 /** Event window yang langsung dihitung sebagai aktivitas pengguna. */
 const EVENT_AKTIVITAS: Array<keyof WindowEventMap> = [
@@ -48,25 +52,47 @@ export function useIdleTimeout() {
   const sharedWriteTerakhir = useRef(0)
   const sudahPeringatan = useRef(false)
   const sudahExpired = useRef(false)
+  const adaToastPeringatan = useRef(false)
+  const timerAutoClosePeringatan = useRef<number | null>(null)
+  const peringatanTutupPadaMs = useRef<number | null>(null)
   const posisiPointerTerakhir = useRef<PointerPosition | null>(null)
 
-  const catatAktivitas = useCallback((kirimHeartbeat = true) => {
-    if (useIdleDialogStore.getState().open) return
-    const sekarang = Date.now()
-    aktivitasTerakhir.current = sekarang
-    sudahPeringatan.current = false
-    sudahExpired.current = false
-    if (sekarang - sharedWriteTerakhir.current >= SHARED_ACTIVITY_SYNC_THROTTLE_MS) {
-      sharedWriteTerakhir.current = sekarang
-      writeSharedIdleActivityAt(sekarang)
+  const hapusTimerAutoClosePeringatan = useCallback(() => {
+    if (timerAutoClosePeringatan.current !== null) {
+      window.clearTimeout(timerAutoClosePeringatan.current)
+      timerAutoClosePeringatan.current = null
     }
-    if (!kirimHeartbeat) return
-    if (sekarang - heartbeatTerakhir.current < HEARTBEAT_THROTTLE_MS) return
-    heartbeatTerakhir.current = sekarang
-    if (typeof useAuthStore.getState !== 'function') return
-    // verifySession memanggil GET /api/auth/me secara silent untuk menyegar TTL idle di BE.
-    void useAuthStore.getState().auth.verifySession()
+    peringatanTutupPadaMs.current = null
   }, [])
+
+  const tutupToastPeringatan = useCallback(() => {
+    hapusTimerAutoClosePeringatan()
+    if (!adaToastPeringatan.current) return
+    adaToastPeringatan.current = false
+    toast.dismiss(IDLE_WARNING_TOAST_ID)
+  }, [hapusTimerAutoClosePeringatan])
+
+  const catatAktivitas = useCallback(
+    (kirimHeartbeat = true) => {
+      if (useIdleDialogStore.getState().open) return
+      const sekarang = Date.now()
+      aktivitasTerakhir.current = sekarang
+      sudahPeringatan.current = false
+      sudahExpired.current = false
+      tutupToastPeringatan()
+      if (sekarang - sharedWriteTerakhir.current >= SHARED_ACTIVITY_SYNC_THROTTLE_MS) {
+        sharedWriteTerakhir.current = sekarang
+        writeSharedIdleActivityAt(sekarang)
+      }
+      if (!kirimHeartbeat) return
+      if (sekarang - heartbeatTerakhir.current < HEARTBEAT_THROTTLE_MS) return
+      heartbeatTerakhir.current = sekarang
+      if (typeof useAuthStore.getState !== 'function') return
+      // verifySession memanggil GET /api/auth/me secara silent untuk menyegar TTL idle di BE.
+      void useAuthStore.getState().auth.verifySession()
+    },
+    [tutupToastPeringatan]
+  )
 
   useEffect(() => {
     const awal = Date.now()
@@ -107,6 +133,13 @@ export function useIdleTimeout() {
 
     const saatTerlihat = () => {
       if (document.visibilityState !== 'visible') return
+      if (
+        adaToastPeringatan.current &&
+        peringatanTutupPadaMs.current !== null &&
+        Date.now() >= peringatanTutupPadaMs.current
+      ) {
+        tutupToastPeringatan()
+      }
       if (useIdleDialogStore.getState().open) return
       if (typeof useAuthStore.getState !== 'function') return
       // Hanya verifikasi validitas sesi ke server (401 -> reset/dialog) tanpa memperpanjang TTL idle di backend.
@@ -123,6 +156,7 @@ export function useIdleTimeout() {
         aktivitasTerakhir.current = Math.min(candidateMs, nowMs)
         sudahPeringatan.current = false
         sudahExpired.current = false
+        tutupToastPeringatan()
       }
     }
 
@@ -142,23 +176,51 @@ export function useIdleTimeout() {
       if (!auth.isAuthenticated()) return
       const now = Date.now()
       sinkronkanDariShared(readSharedIdleActivityAt(), now)
+      if (
+        adaToastPeringatan.current &&
+        peringatanTutupPadaMs.current !== null &&
+        now >= peringatanTutupPadaMs.current
+      ) {
+        tutupToastPeringatan()
+      }
       const batasMs = Math.max(1, auth.idleTimeoutSeconds) * 1000
+      const sisaMs = aktivitasTerakhir.current + batasMs - now
       const status = statusIdle(aktivitasTerakhir.current, now, batasMs)
 
       if (status === 'warning' && !sudahPeringatan.current) {
         sudahPeringatan.current = true
-        const sisaDetik = Math.max(
-          1,
-          Math.round((aktivitasTerakhir.current + batasMs - now) / 1000)
+        const sisaDetik = Math.max(1, Math.round(sisaMs / 1000))
+        const durasiAutoCloseMs = Math.min(
+          IDLE_WARNING_TOAST_DURATION_MS,
+          Math.max(1_000, sisaMs)
         )
+        hapusTimerAutoClosePeringatan()
+        adaToastPeringatan.current = true
+        peringatanTutupPadaMs.current = now + durasiAutoCloseMs
+
+        const tandaiToastTertutup = () => {
+          adaToastPeringatan.current = false
+          hapusTimerAutoClosePeringatan()
+        }
+
         toast.warning(
           `Sesi akan berakhir dalam ${sisaDetik} detik. Gerakkan mouse atau tekan tombol untuk tetap masuk.`,
-          { duration: 15_000 }
+          {
+            id: IDLE_WARNING_TOAST_ID,
+            duration: durasiAutoCloseMs,
+            onDismiss: tandaiToastTertutup,
+            onAutoClose: tandaiToastTertutup,
+          }
         )
+        // Fallback paksa: timer internal Sonner bisa ter-pause saat hover/tab hidden/overlay modal.
+        timerAutoClosePeringatan.current = window.setTimeout(() => {
+          tutupToastPeringatan()
+        }, durasiAutoCloseMs)
       }
 
       if (status === 'expired') {
         sudahExpired.current = true
+        tutupToastPeringatan()
         if (!useIdleDialogStore.getState().open) {
           const { holderName, roleLabel } = captureSessionHolder({
             name: auth.user?.nama || auth.user?.username,
@@ -180,6 +242,7 @@ export function useIdleTimeout() {
       document.removeEventListener('visibilitychange', saatTerlihat)
       window.removeEventListener('storage', handleStorageActivity)
       window.clearInterval(timer)
+      tutupToastPeringatan()
     }
-  }, [catatAktivitas])
+  }, [catatAktivitas, hapusTimerAutoClosePeringatan, tutupToastPeringatan])
 }
