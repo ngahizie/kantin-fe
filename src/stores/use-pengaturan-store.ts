@@ -5,10 +5,6 @@ import {
   type TitikKasir,
   type PengaturanKantinFormValues,
 } from '@/features/pengaturan/types'
-import {
-  cleanupDeletedTitikKasirIds,
-  getDeletedTitikKasirIds,
-} from '@/features/pengaturan/deleted-titik-kasir'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
 import { notifyKatalogChanged } from '@/lib/katalog-sync'
 
@@ -95,20 +91,16 @@ export const usePengaturanStore = create<PengaturanStoreState>((set, get) => {
       try {
         set({ loadingTitikKasir: true })
         const data = await pengaturanApi.getTitikKasirList(hanyaAktif)
-        const activeIds = data.filter((item) => item.aktif).map((item) => item.id)
-        cleanupDeletedTitikKasirIds(activeIds)
-        const deletedIds = getDeletedTitikKasirIds()
-        const validData = data.filter((t) => !deletedIds.includes(t.id))
-        set({ titikKasirList: validData })
+        set({ titikKasirList: data })
 
         const currentActiveId = get().activeTitikKasirId
-        const exists = validData.some((t) => t.id === currentActiveId && t.aktif)
+        const exists = data.some((t) => t.id === currentActiveId && t.aktif)
         if (!exists) {
-          const firstActive = validData.find((t) => t.aktif)
+          const firstActive = data.find((t) => t.aktif)
           get().setActiveTitikKasirId(firstActive ? firstActive.id : null)
         }
 
-        return validData
+        return data
       } catch {
         return get().titikKasirList
       } finally {
