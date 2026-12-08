@@ -436,19 +436,9 @@ function RefundOrangTuaFormContent({
           {/* Info Penerima Otomatis dari Database */}
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
             <div className='space-y-1.5'>
-              <div className='flex items-center justify-between'>
-                <Label htmlFor='namaPenerima' className='text-xs'>
-                  Nama Orang Tua / Penerima <span className='text-destructive'>*</span>
-                </Label>
-                {dbNamaOrtu && (
-                  <Badge
-                    variant='outline'
-                    className='rounded-full border-blue-200 bg-blue-50 px-2 py-0 text-[10px] font-medium text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300'
-                  >
-                    Dari Database
-                  </Badge>
-                )}
-              </div>
+              <Label htmlFor='namaPenerima' className='text-xs'>
+                Nama Orang Tua / Penerima
+              </Label>
               <div className='relative'>
                 <User className='absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground' />
                 <Input
@@ -477,19 +467,9 @@ function RefundOrangTuaFormContent({
             </div>
 
             <div className='space-y-1.5'>
-              <div className='flex items-center justify-between'>
-                <Label htmlFor='kontakPenerima' className='text-xs'>
-                  No. HP / WhatsApp Ortu <span className='text-destructive'>*</span>
-                </Label>
-                {dbKontakOrtu && (
-                  <Badge
-                    variant='outline'
-                    className='rounded-full border-emerald-200 bg-emerald-50 px-2 py-0 text-[10px] font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  >
-                    WhatsApp Database
-                  </Badge>
-                )}
-              </div>
+              <Label htmlFor='kontakPenerima' className='text-xs'>
+                No. HP / WhatsApp Ortu
+              </Label>
               <div className='relative'>
                 <Phone className='absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground' />
                 <Input
