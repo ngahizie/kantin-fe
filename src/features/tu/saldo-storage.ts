@@ -1,3 +1,5 @@
+import { formatDateIso } from '@/lib/formatters'
+
 export const KANTIN_SALDO_STORAGE_KEY = 'kantin_siswa_saldo_overrides'
 
 /**
@@ -236,7 +238,7 @@ export function saveTopupTransaction(
   },
   sekolahId?: number | null
 ): void {
-  const tgl = tx.tanggal || new Date().toISOString().slice(0, 10)
+  const tgl = tx.tanggal || formatDateIso(new Date())
   const activeUser = getActiveUser()
   const activeUserId = activeUser?.userId ? Number(activeUser.userId) : 0
   const resolvedPetugasId = tx.petugas_id ?? (activeUserId > 0 ? activeUserId : 0)

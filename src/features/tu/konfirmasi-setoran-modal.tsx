@@ -14,7 +14,7 @@ import apiClient from '@/lib/api-client'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatRupiah } from '@/lib/formatters'
+import { formatRupiah, formatDateIso } from '@/lib/formatters'
 import {
   Dialog,
   DialogContent,
@@ -103,7 +103,7 @@ function KonfirmasiSetoranFormContent({
 
     setIsSubmitting(true)
     try {
-      const dateCode = (setoran.tanggal || new Date().toISOString().slice(0, 10)).replace(/-/g, '')
+      const dateCode = (setoran.tanggal || formatDateIso(new Date())).replace(/-/g, '')
       const refId = `BA-SETORAN-${dateCode}-${setoran.petugas_id || setoran.id}`
 
       const payload = {

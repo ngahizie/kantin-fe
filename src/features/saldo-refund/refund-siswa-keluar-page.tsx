@@ -28,7 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import apiClient from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
 import { TableToolbar } from '@/components/data-table'
-import { formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
+import { formatRupiah, formatTableEnumLabel, formatDateIso } from '@/lib/formatters'
 import { type SiswaNonaktifMock } from '@/types/kantin'
 import { RefundOrangTuaModal } from './refund-orang-tua-modal'
 import { SlipRefundModal } from './slip-refund-modal'
@@ -109,7 +109,7 @@ export function RefundSiswaKeluarPage() {
                 saldo: saldoVal,
                 status_siswa: statusSiswa,
                 tanggal_nonaktif: String(
-                  item.tanggal_nonaktif ?? new Date().toISOString().slice(0, 10)
+                  item.tanggal_nonaktif ?? formatDateIso(new Date())
                 ),
                 alasan_nonaktif: String(
                   item.alasan_nonaktif ?? 'Siswa nonaktif'

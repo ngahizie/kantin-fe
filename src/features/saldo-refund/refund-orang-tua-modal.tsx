@@ -33,7 +33,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import apiClient from '@/lib/api-client'
-import { formatRupiah } from '@/lib/formatters'
+import { formatRupiah, formatDateIso } from '@/lib/formatters'
 import type { SiswaNonaktif } from '@/types/kantin'
 import type { RefundSlipData } from './types'
 
@@ -116,7 +116,7 @@ function RefundOrangTuaFormContent({
   )
   const [catatan, setCatatan] = useState(`Pengembalian sisa saldo kelulusan/nonaktif ${siswa.nama}`)
   const [clientRefNo] = useState(() => {
-    const dateCode = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    const dateCode = formatDateIso(new Date()).replace(/-/g, '')
     const randSuffix = Math.random().toString(36).slice(2, 8).toUpperCase()
     return `REFUND-ORTU-${dateCode}-${randSuffix}`
   })

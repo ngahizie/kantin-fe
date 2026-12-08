@@ -22,7 +22,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatDateIso } from '@/lib/formatters'
 import { sanitizeFormulaCell } from '@/lib/export-helpers'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
@@ -228,7 +228,7 @@ export function LaporanLabaKotorPage() {
       }))
 
       exportTableToPdf({
-        filename: `Laporan_Keuntungan_Kantin_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Keuntungan_Kantin_${formatDateIso(new Date())}`,
         title: 'LAPORAN KEUNTUNGAN PENJUALAN',
         subtitle: 'Rincian Persen Untung Penjualan Menu dan Kontribusi Keuntungan',
         metadata: {

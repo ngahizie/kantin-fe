@@ -85,7 +85,7 @@ export function mapRekapSetoranTuItem(
   if (!raw) {
     return {
       id: `SETOR-${(fallbackDate || '').replace(/-/g, '')}-unknown`,
-      tanggal: fallbackDate || new Date().toISOString().slice(0, 10),
+      tanggal: fallbackDate || formatDateIso(new Date()),
       petugas_id: 0,
       petugas_nama: 'Petugas Tidak Diketahui',
       total_transaksi: 0,
