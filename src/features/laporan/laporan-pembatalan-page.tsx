@@ -16,7 +16,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatDateIso } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
@@ -118,7 +118,7 @@ export function LaporanPembatalanPage() {
     }
 
     exportTableToPdf({
-      filename: `Laporan_Pembatalan_Kasir_${new Date().toISOString().split('T')[0]}`,
+      filename: `Laporan_Pembatalan_Kasir_${formatDateIso(new Date())}`,
       title: 'LAPORAN PEMBATALAN TRANSAKSI KASIR',
       metadata: {
         'Tanggal Cetak': formatDateTime(new Date()),

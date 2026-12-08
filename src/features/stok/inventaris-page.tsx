@@ -31,7 +31,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay, formatDateIso } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
@@ -264,7 +264,7 @@ export function InventarisPage() {
       })
 
       exportTableToPdf({
-        filename: `Laporan_Inventaris_Stok_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Inventaris_Stok_${formatDateIso(new Date())}`,
         title: 'LAPORAN INVENTARIS & NILAI STOK BARANG',
         subtitle: 'Kantin Cashless SKOOLIA - Posisi dan Total Nilai Stok',
         metadata: {

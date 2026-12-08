@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { formatRupiah, formatNumber } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateIso } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
   kasirApi,
@@ -331,7 +331,7 @@ const CloseSessionModalBody: React.FC<CloseSessionModalProps> = ({
             <Calendar className='h-3.5 w-3.5' aria-hidden='true' />
             <span>Tanggal:</span>
             <strong className='font-semibold tabular-nums text-foreground'>
-              {sesi?.tanggal || new Date().toISOString().split('T')[0]}
+              {sesi?.tanggal || formatDateIso(new Date())}
             </strong>
           </div>
         </div>

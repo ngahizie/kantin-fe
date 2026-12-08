@@ -1,3 +1,5 @@
+import { formatDateIso } from '@/lib/formatters'
+
 export const MAX_PENYETOR_LENGTH = 120
 export const MAX_RFID_INPUT_LENGTH = 32
 
@@ -7,7 +9,7 @@ export const MAX_RFID_INPUT_LENGTH = 32
  * Panjang string dijamin <= 60 karakter sesuai batasan backend TopUpRequest (@Size(max = 60)).
  */
 export function generateTopupReferenceId(now: Date = new Date()): string {
-  const dateCode = now.toISOString().slice(0, 10).replace(/-/g, '')
+  const dateCode = formatDateIso(now).replace(/-/g, '')
   const timeMs = now.getTime().toString(36).toUpperCase()
 
   let randomPart: string

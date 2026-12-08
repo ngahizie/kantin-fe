@@ -32,7 +32,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatDateTime, formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
+import { formatDateTime, formatRupiah, formatTableEnumLabel, formatDateIso } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import {
@@ -238,7 +238,7 @@ export function LaporanRekonsiliasiPage() {
       ]
 
       exportTableToPdf({
-        filename: `Laporan_Cek_Selisih_Uang_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Cek_Selisih_Uang_${formatDateIso(new Date())}`,
         title: 'LAPORAN CEK SELISIH UANG HARIAN',
         subtitle: 'Pencocokan Uang Masuk, Keluar & Saldo Siswa',
         metadata: {

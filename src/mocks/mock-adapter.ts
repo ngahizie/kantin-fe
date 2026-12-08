@@ -34,7 +34,7 @@ import {
   getStoredSaldoOverrides,
   saveStoredSaldo,
 } from '@/features/tu/saldo-storage'
-import { formatRupiah } from '@/lib/formatters'
+import { formatRupiah, formatDateIso } from '@/lib/formatters'
 
 export interface MockResponseData {
   code?: number
@@ -283,7 +283,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
     sekolahId: 1,
     titikKasirId: 1,
     titikKasirNama: 'Kasir 1 - Kantin Utama',
-    tanggal: new Date().toISOString().split('T')[0],
+    tanggal: formatDateIso(new Date()),
     status: 'TERBUKA' as 'TERBUKA' | 'DITUTUP',
     dibukaAt: new Date(Date.now() - 180 * 60000).toISOString(),
     ditutupAt: null as string | null,
@@ -1603,7 +1603,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
         }
 
         targetSesiTutup.status = 'DIKOREKSI'
-        targetSesiTutup.koreksi_referensi_id = `BA-KOR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${trxId}`
+        targetSesiTutup.koreksi_referensi_id = `BA-KOR-${formatDateIso(new Date()).replace(/-/g, '')}-${trxId}`
         targetSesiTutup.dapatDikoreksi = false
         targetSesiTutup.dapat_dikoreksi = false
         targetSesiTutup.alasanVoid = alasanFinal
@@ -2508,7 +2508,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
       const referensiId = String(
         payload.referensiId ||
           payload.referensi_id ||
-          `BA-KOR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`
+          `BA-KOR-${formatDateIso(new Date()).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`
       ).trim()
       const jenisKoreksi = String(
         payload.jenisKoreksi || payload.jenis_koreksi || 'PENYESUAIAN_AUDIT'
@@ -2817,7 +2817,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
         (payload.petugas_nama as string) || 'Petugas TU Sekolah'
 
       const now = new Date()
-      const dateCode = now.toISOString().slice(0, 10).replace(/-/g, '')
+      const dateCode = formatDateIso(now).replace(/-/g, '')
       const randomSeq = Math.floor(1000 + Math.random() * 9000)
       const referensiId =
         (payload.referensiId as string) || `TU-TOPUP-${dateCode}-${randomSeq}`
@@ -3574,7 +3574,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
 
     if (url.includes('/api/laporan/ekspor') && method === 'get') {
       const jenis = String(params?.jenis || 'PENJUALAN')
-      const filename = `Laporan_${jenis}_${new Date().toISOString().slice(0, 10)}.xlsx`
+      const filename = `Laporan_${jenis}_${formatDateIso(new Date())}.xlsx`
       const blob = new Blob([`MOCK_XLSX_${jenis}`], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       })
@@ -3660,7 +3660,7 @@ export function setupMockAdapter(axiosInstance: AxiosInstance) {
             subjekTipe: 'SISWA',
             siswaId: sid,
             saldo: siswaTarget?.saldo ?? 0,
-            periode: `${new Date().toISOString().slice(0, 10)} s/d ${new Date().toISOString().slice(0, 10)}`,
+            periode: `${formatDateIso(new Date())} s/d ${formatDateIso(new Date())}`,
             ringkasan: {
               jumlahTransaksiSukses: 2,
               nilaiBelanjaSukses: 27000,

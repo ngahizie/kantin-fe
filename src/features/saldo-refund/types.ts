@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { formatDateIso } from '@/lib/formatters'
 
 // --- Types untuk Refund Siswa Keluar / Lulus (PRD §9.3 & §9.5) ---
 export const refundOrangTuaSchema = z.object({
@@ -165,7 +166,7 @@ export interface TransaksiSesiTutupItem {
 }
 
 export function generateSecureReferensiId(prefix = 'BA-KOR'): string {
-  const dateCode = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  const dateCode = formatDateIso(new Date()).replace(/-/g, '')
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     const bytes = new Uint8Array(4)
     crypto.getRandomValues(bytes)

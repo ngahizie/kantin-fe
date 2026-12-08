@@ -36,7 +36,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatDateIso } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportMultiSectionPdf } from '@/lib/pdfExport'
 import { useRoleStore } from '@/stores/use-role-store'
@@ -317,7 +317,7 @@ export function LaporanPenjualanPage() {
       }))
 
       exportMultiSectionPdf({
-        filename: `Laporan_Penjualan_Kantin_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Penjualan_Kantin_${formatDateIso(new Date())}`,
         title: isAdmin ? 'LAPORAN PENJUALAN' : 'LAPORAN PENJUALAN & KEUNTUNGAN',
         subtitle: isAdmin
           ? 'Rincian Penjualan Menu, Kategori, dan Titik Kasir'

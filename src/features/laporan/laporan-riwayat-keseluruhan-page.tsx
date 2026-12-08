@@ -40,7 +40,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatDateTime, formatNumber } from '@/lib/formatters'
+import { formatRupiah, formatDateTime, formatNumber, formatDateIso } from '@/lib/formatters'
 import { escapeHtml } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { exportTableToPdf } from '@/lib/pdfExport'
@@ -191,7 +191,7 @@ export function LaporanRiwayatKeseluruhanPage() {
       const totalSisaSaldo = filteredTransaksi.reduce((acc, t) => acc + (Number(t.saldoSetelah) || 0), 0)
 
       exportTableToPdf({
-        filename: `Riwayat_Transaksi_Keseluruhan_${new Date().toISOString().split('T')[0]}`,
+        filename: `Riwayat_Transaksi_Keseluruhan_${formatDateIso(new Date())}`,
         title: 'LAPORAN RIWAYAT TRANSAKSI BELANJA KESELURUHAN',
         subtitle: 'Sistem Kasir & Pembukuan',
         orientation: 'landscape',

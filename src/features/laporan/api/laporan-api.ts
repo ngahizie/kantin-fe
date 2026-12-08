@@ -1,4 +1,5 @@
 import apiClient from '@/lib/api-client'
+import { formatDateIso } from '@/lib/formatters'
 import {
   isServiceUnavailableError,
   isTimeoutError,
@@ -144,10 +145,10 @@ function normalizeRingkasanPenjualan(
 
   return {
     dari: String(
-      raw.dari || new Date().toISOString().slice(0, 10) + 'T00:00:00+07:00'
+      raw.dari || formatDateIso(new Date()) + 'T00:00:00+07:00'
     ),
     sampai: String(
-      raw.sampai || new Date().toISOString().slice(0, 10) + 'T23:59:59+07:00'
+      raw.sampai || formatDateIso(new Date()) + 'T23:59:59+07:00'
     ),
     jumlahTransaksi,
     penjualanBruto,
@@ -891,7 +892,7 @@ export const laporanApi = {
       const headers = (res.headers || {}) as Record<string, string | undefined>
       const disposition = headers['content-disposition'] || headers['Content-Disposition'] || ''
       const match = disposition.match(/filename="?([^"]+)"?/i)
-      const fallbackName = `Laporan_${params.jenis}_${new Date().toISOString().slice(0, 10)}.xlsx`
+      const fallbackName = `Laporan_${params.jenis}_${formatDateIso(new Date())}.xlsx`
       const filename = match?.[1]?.trim() || fallbackName
 
       const blob =

@@ -33,7 +33,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatDateIso } from '@/lib/formatters'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
@@ -299,7 +299,7 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
       const { rows, totalQty, totalNilai } = await resolveExportPayload()
 
       exportTableToPdf({
-        filename: `Laporan_Kerugian_Stok_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Kerugian_Stok_${formatDateIso(new Date())}`,
         title: 'LAPORAN KERUGIAN STOK',
         subtitle: 'Daftar Selisih Stok Opname dan Barang Rusak/Kadaluarsa',
         metadata: {

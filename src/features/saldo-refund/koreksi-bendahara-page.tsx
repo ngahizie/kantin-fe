@@ -47,7 +47,7 @@ import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
 import { ExportButton } from '@/components/export-button'
-import { formatDateTime, formatRupiah, formatTableEnumLabel } from '@/lib/formatters'
+import { formatDateTime, formatRupiah, formatTableEnumLabel, formatDateIso } from '@/lib/formatters'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
 import { escapeHtml } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/validation-error'
@@ -375,7 +375,7 @@ export function KoreksiBendaharaPage() {
         .reduce((acc, item) => acc + item.nominal, 0)
 
       exportTableToPdf({
-        filename: `Catatan_Penyesuaian_Saldo_Bendahara_${new Date().toISOString().slice(0, 10)}`,
+        filename: `Catatan_Penyesuaian_Saldo_Bendahara_${formatDateIso(new Date())}`,
         title: 'LAPORAN PENYESUAIAN SALDO BENDAHARA',
         subtitle: 'Rekap riwayat penyesuaian saldo kantin',
         metadata: {

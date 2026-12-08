@@ -34,7 +34,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah, formatNumber, formatDateTime } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatDateIso } from '@/lib/formatters'
 import { exportMultiSectionPdf, type PdfTableSection } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
@@ -242,7 +242,7 @@ export function LaporanSaldoMengendapPage() {
       }
 
       exportMultiSectionPdf({
-        filename: `Laporan_Total_Saldo_Siswa_${new Date().toISOString().split('T')[0]}`,
+        filename: `Laporan_Total_Saldo_Siswa_${formatDateIso(new Date())}`,
         title: 'LAPORAN TOTAL SALDO SISWA (DANA TITIPAN)',
         subtitle: 'Laporan Rincian Dana Titipan Saldo Kartu Siswa',
         metadata: {

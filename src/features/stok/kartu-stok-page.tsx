@@ -31,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay, formatTableEnumLabel } from '@/lib/formatters'
+import { formatRupiah, formatNumber, formatDateTime, formatStokDisplay, formatTableEnumLabel, formatDateIso } from '@/lib/formatters'
 import { getErrorMessage } from '@/lib/validation-error'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
@@ -212,7 +212,7 @@ export function KartuStokPage() {
 
     try {
       const exportMeta = getStokExportMetadata(selectedMenuId, riwayat[0]?.menuNama)
-      const dateStr = new Date().toISOString().split('T')[0]
+      const dateStr = formatDateIso(new Date())
       const rows = riwayat.map((r) => ({
         waktu: formatDateTime(r.waktu),
         referensiId: r.referensiId,
