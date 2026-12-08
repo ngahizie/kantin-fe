@@ -39,11 +39,17 @@ import {
   getStatusBadgeClass,
 } from '../dashboard-utils'
 import type { RiwayatTransaksiKeseluruhanItem, RingkasanSaldoMengendap } from '@/features/laporan/types'
+import {
+  isSetoranConfirmed,
+  mapRekapSetoranTuItem,
+  type RawRekapTu,
+} from '@/features/tu/types'
 
 interface SetoranRekapRow {
   tanggal: string
   petugasNama: string
   totalSiswa: number
+  uangFisik: number | null
   status: string
 }
 
@@ -131,12 +137,16 @@ export const TuDashboard: React.FC = () => {
         if (setoranRes.status === 'fulfilled' && setoranRes.value?.data?.data) {
           const raw = setoranRes.value.data.data
           if (Array.isArray(raw)) {
-            const mapped: SetoranRekapRow[] = raw.slice(0, 5).map((row: Record<string, unknown>) => ({
-              tanggal: String(row.tanggal || ''),
-              petugasNama: String(row.petugas_nama || row.petugasNama || 'Petugas TU'),
-              totalSiswa: Number(row.total_nominal_siswa || row.totalSiswa || row.totalNominal || 0),
-              status: String(row.status || 'MENUNGGU').toUpperCase(),
-            }))
+            const mapped: SetoranRekapRow[] = raw.slice(0, 5).map((row: RawRekapTu) => {
+              const item = mapRekapSetoranTuItem(row)
+              return {
+                tanggal: item.tanggal,
+                petugasNama: item.petugas_nama,
+                totalSiswa: item.total_sistem,
+                uangFisik: item.uang_fisik,
+                status: item.status,
+              }
+            })
             setSetoranList(mapped)
           }
         }
@@ -152,9 +162,19 @@ export const TuDashboard: React.FC = () => {
   }, [])
 
   const avgTopup = todayTopupCount > 0 ? Math.round(todayTopupSum / todayTopupCount) : 0
-  const todaySetoran = setoranList[0]
-  const isSetoranDisetor = todaySetoran?.status === 'DIKONFIRMASI' || todaySetoran?.status === 'TERKONFIRMASI'
-  const nominalSetoranHariIni = todaySetoran ? todaySetoran.totalSiswa : todayTopupSum
+  const todayDateStr = getLast7Days().slice(-1)[0]?.dateStr
+  const todaySetorans = setoranList.filter((row) => row.tanggal === todayDateStr)
+  const activeSetorans = todaySetorans.length > 0 ? todaySetorans : setoranList.slice(0, 1)
+  const isSetoranDisetor =
+    activeSetorans.length > 0 && activeSetorans.every((row) => isSetoranConfirmed(row.status))
+  const nominalSetoranHariIni =
+    activeSetorans.length > 0
+      ? activeSetorans.reduce(
+          (sum, row) =>
+            sum + (isSetoranConfirmed(row.status) ? (row.uangFisik ?? row.totalSiswa) : row.totalSiswa),
+          0
+        )
+      : todayTopupSum
 
   return (
     <div className='space-y-6'>

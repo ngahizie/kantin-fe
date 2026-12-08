@@ -78,6 +78,18 @@ export const KNOWN_PETUGAS_MAP: Record<number, { nama: string; nip?: string }> =
   6: { nama: 'Andika Pratama (TU Sekolah 2)', nip: '199008202015021004' },
 }
 
+/** Menentukan apakah status setoran kas sudah dikonfirmasi bendahara. */
+export function isSetoranConfirmed(status?: string | null): boolean {
+  const normalized = (status || '').trim().toUpperCase()
+  return normalized === 'TERKONFIRMASI' || normalized === 'DIKONFIRMASI'
+}
+
+/** Menentukan apakah status setoran kas masih menunggu konfirmasi bendahara. */
+export function isSetoranWaiting(status?: string | null): boolean {
+  const normalized = (status || '').trim().toUpperCase()
+  return normalized === 'MENUNGGU_KONFIRMASI' || normalized === 'MENUNGGU'
+}
+
 export function mapRekapSetoranTuItem(
   raw: RawRekapTu | null | undefined,
   fallbackDate?: string

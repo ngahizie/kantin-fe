@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import type { SetoranKasItem } from './types'
+import { isSetoranConfirmed, type SetoranKasItem } from './types'
 
 interface KonfirmasiSetoranModalProps {
   open: boolean
@@ -94,6 +94,12 @@ function KonfirmasiSetoranFormContent({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    // Tabel setoran di backend bersifat append-only / imutabel — konfirmasi ulang tidak diizinkan.
+    if (isSetoranConfirmed(setoran.status)) {
+      toast.error('Setoran ini sudah dikonfirmasi dan bersifat final.')
+      return
+    }
+
     if (hasSelisih && (!catatan || catatan.trim().length < 3)) {
       toast.error('Catatan / Berita Acara selisih kas fisik wajib diisi!')
       return
@@ -143,10 +149,11 @@ function KonfirmasiSetoranFormContent({
         konfirmasi_pada: beData.waktu || new Date().toISOString(),
       }
 
+      const finalSelisih = updatedData.selisih ?? selisih
       toast.success(
-        selisih === 0
+        finalSelisih === 0
           ? 'Setoran kas fisik berhasil dikonfirmasi (Kas Pas)!'
-          : `Setoran kas berhasil dikonfirmasi dengan catatan selisih ${formatRupiah(selisih)}`
+          : `Setoran kas berhasil dikonfirmasi dengan catatan selisih ${formatRupiah(finalSelisih)}`
       )
 
       onSuccess?.(updatedData)

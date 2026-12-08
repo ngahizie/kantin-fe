@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { mapRekapSetoranTuItem } from '../types'
+import {
+  isSetoranConfirmed,
+  isSetoranWaiting,
+  mapRekapSetoranTuItem,
+} from '../types'
 
 describe('mapRekapSetoranTuItem', () => {
   it('maps raw backend RekapSetoranTuItem with unconfirmed status correctly', () => {
@@ -114,5 +118,15 @@ describe('Setoran Kas Security & Data Integrity Hardening (OWASP / NIST)', () =>
     const truncated = longCatatan.trim().slice(0, 500)
     expect(truncated.length).toBe(500)
     expect(truncated).toBe('A'.repeat(500))
+  })
+
+  it('mengenali status setoran terkonfirmasi dan menunggu secara konsisten', () => {
+    expect(isSetoranConfirmed('TERKONFIRMASI')).toBe(true)
+    expect(isSetoranConfirmed('DIKONFIRMASI')).toBe(true)
+    expect(isSetoranConfirmed('MENUNGGU_KONFIRMASI')).toBe(false)
+
+    expect(isSetoranWaiting('MENUNGGU_KONFIRMASI')).toBe(true)
+    expect(isSetoranWaiting('MENUNGGU')).toBe(true)
+    expect(isSetoranWaiting('TERKONFIRMASI')).toBe(false)
   })
 })
