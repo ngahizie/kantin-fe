@@ -5,6 +5,8 @@ import { getStatusBadgeClass } from '../dashboard-utils'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
+import apiClient from '@/lib/api-client'
+import { formatDateIso } from '@/lib/formatters'
 
 let mockRole = 'pengelola'
 
@@ -336,6 +338,79 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
     await expect.element(screen.getByText('Peran akun Anda tidak memiliki izin untuk melihat dashboard ini.')).toBeInTheDocument()
     await expect.element(screen.getByText('Dashboard Pengelola Kantin')).not.toBeInTheDocument()
   })
+
+  it('Dashboard Bendahara memakai totalTopup/jumlahDisetor BE dan tidak fallback ke todaySales saat Kas Terverifikasi = 0', async () => {
+    mockRole = 'bendahara'
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            petugasId: 2,
+            tanggal: formatDateIso(new Date()),
+            totalTopup: 200000,
+            jumlahDisetor: 0,
+            selisih: 200000,
+            referensiId: null,
+          },
+        ],
+      },
+    })
+
+    const unconfirmedScreen = await render(<DashboardPage />)
+    const kasCardEl = await unconfirmedScreen.getByText('Kas Terverifikasi').first().element()
+    const kasCard = kasCardEl.closest('a')
+    expect(kasCard?.textContent).toContain('Rp')
+    expect(kasCard?.textContent).toMatch(/Rp\s*0(?=[^\d]|$)/)
+    expect(kasCard?.textContent).not.toContain('1.500.000')
+    await unconfirmedScreen.unmount()
+
+    getSpy.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            petugasId: 2,
+            tanggal: formatDateIso(new Date()),
+            totalTopup: 350000,
+            jumlahDisetor: 325000,
+            selisih: 25000,
+            referensiId: 'BA-SETORAN-20261208-2',
+          },
+        ],
+      },
+    })
+    const confirmedScreen = await render(<DashboardPage />)
+    const confirmedCard = (await confirmedScreen.getByText('Kas Terverifikasi').first().element()).closest('a')
+    expect(confirmedCard?.textContent).toMatch(/Rp\s*325\.000/)
+
+    getSpy.mockRestore()
+  })
+
+  it('Dashboard TU membaca RekapSetoranItem BE secara akurat (status dan nominal setoran)', async () => {
+    mockRole = 'tu'
+    const todayStr = formatDateIso(new Date())
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            petugasId: 2,
+            tanggal: todayStr,
+            totalTopup: 200000,
+            jumlahDisetor: 200000,
+            selisih: 0,
+            referensiId: 'BA-SETORAN-20261208-2',
+          },
+        ],
+      },
+    })
+
+    const screen = await render(<DashboardPage />)
+    const statusCard = (await screen.getByText('Status Setoran Kas TU').first().element()).closest('a')
+    expect(statusCard?.textContent).toMatch(/Rp\s*200\.000/)
+    expect(statusCard?.textContent).toContain('Terkonfirmasi')
+    expect(statusCard?.textContent).not.toContain('Perlu Setor')
+
+    getSpy.mockRestore()
+  })
 })
 
 describe('getStatusBadgeClass color semantics', () => {
@@ -356,5 +431,6 @@ describe('getStatusBadgeClass color semantics', () => {
   it('memberikan warna amber untuk status pending/menunggu', () => {
     expect(getStatusBadgeClass('PENDING')).toContain('text-amber-700')
     expect(getStatusBadgeClass('MENUNGGU')).toContain('text-amber-700')
+    expect(getStatusBadgeClass('MENUNGGU_KONFIRMASI')).toContain('text-amber-700')
   })
 })

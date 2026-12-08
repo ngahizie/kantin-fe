@@ -45,6 +45,11 @@ import type {
   RingkasanSaldoMengendap,
   RiwayatTransaksiKeseluruhanItem,
 } from '@/features/laporan/types'
+import {
+  isSetoranConfirmed,
+  mapRekapSetoranTuItem,
+  type RawRekapTu,
+} from '@/features/tu/types'
 
 interface CashFlowDayItem {
   hari: string
@@ -132,18 +137,14 @@ export const BendaharaDashboard: React.FC = () => {
           setCashFlowData(weeklyChart)
         }
 
-        // Hitung total setoran terverifikasi
+        // Hitung total setoran terverifikasi sesuai DTO RekapSetoranItem BE
         if (setoranRes.status === 'fulfilled' && setoranRes.value?.data?.data) {
           const raw = setoranRes.value.data.data
           if (Array.isArray(raw)) {
             const confirmedTotal = raw
-              .filter((r: Record<string, unknown>) => {
-                const s = String(r.status || '').toUpperCase()
-                return s === 'DIKONFIRMASI' || s === 'TERKONFIRMASI'
-              })
-              .reduce((sum: number, r: Record<string, unknown>) => {
-                return sum + (Number(r.total_nominal_siswa || r.totalSiswa || 0))
-              }, 0)
+              .map((r: RawRekapTu) => mapRekapSetoranTuItem(r))
+              .filter((item) => isSetoranConfirmed(item.status))
+              .reduce((sum, item) => sum + (item.uang_fisik ?? 0), 0)
             setKasMasukTotal(confirmedTotal)
           }
         }
@@ -232,7 +233,7 @@ export const BendaharaDashboard: React.FC = () => {
 
         <DashboardStatCard
           title='Kas Terverifikasi'
-          value={formatRupiah(kasMasukTotal > 0 ? kasMasukTotal : todaySales)}
+          value={formatRupiah(kasMasukTotal)}
           icon={ReceiptText}
           iconColorClass='border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300'
           badgeText='Terkonfirmasi'

@@ -58,6 +58,8 @@ import {
   type TransaksiTopupDetail,
   type RawRekapTu,
   mapRekapSetoranTuItem,
+  isSetoranConfirmed,
+  isSetoranWaiting,
   KNOWN_PETUGAS_MAP,
 } from './types'
 import {
@@ -65,12 +67,6 @@ import {
   saveStoredSetoranConfirmation,
   applyStoredSetoranConfirmations,
 } from './saldo-storage'
-
-const isSetoranConfirmed = (status: string) =>
-  status === 'TERKONFIRMASI' || status === 'DIKONFIRMASI'
-
-const isSetoranWaiting = (status: string) =>
-  status === 'MENUNGGU_KONFIRMASI' || status === 'MENUNGGU'
 
 function resolveFilterDates(params: LaporanFilterParams): string[] {
   if (params.tanggal) return [params.tanggal]
@@ -95,7 +91,8 @@ function resolveFilterDates(params: LaporanFilterParams): string[] {
 
 export function SetoranKasPage() {
   const { auth } = useAuthStore()
-  const isBendaharaOrAdmin = auth.hasRole(['admin', 'bendahara'])
+  // Konfirmasi penerimaan kas TU hanya wewenang Bendahara (PRD §9.2 & §9.5; Admin ditolak BE 403).
+  const canConfirmSetoran = auth.hasRole(['bendahara'])
   const canAccessLaporanSetoran = auth.hasRole(['tu', 'bendahara'])
 
   const [dateFilterParams, setDateFilterParams] = useState<LaporanFilterParams>(
@@ -136,11 +133,16 @@ export function SetoranKasPage() {
         let items: SetoranKasItem[] = []
 
         let isBackendAvailable = false
+        let isForbidden = false
         try {
           const rawItems = canAccessLaporanSetoran
             ? await laporanApi
                 .getSetoranTu(dateFilterParams)
-                .catch(async () => {
+                .catch(async (laporanErr: unknown) => {
+                  const status = (laporanErr as { response?: { status?: number } })?.response?.status
+                  if (status === 401 || status === 403) {
+                    throw laporanErr
+                  }
                   const fallback = await apiClient.get('/api/saldo/setoran-tu/rekap', {
                     params: dateFilterParams,
                   })
@@ -151,7 +153,7 @@ export function SetoranKasPage() {
                   params: dateFilterParams,
                 })
               ).data?.data
-          if (Array.isArray(rawItems) && rawItems.length > 0) {
+          if (Array.isArray(rawItems)) {
             items = rawItems.map((item: RawRekapTu) =>
               mapRekapSetoranTuItem(
                 item,
@@ -162,11 +164,14 @@ export function SetoranKasPage() {
             )
             isBackendAvailable = true
           }
-        } catch {
-          // Abaikan jika live query rekap backend mengembalikan error atau 404
+        } catch (err: unknown) {
+          const status = (err as { response?: { status?: number } })?.response?.status
+          if (status === 401 || status === 403) {
+            isForbidden = true
+          }
         }
 
-        if (isBackendAvailable) {
+        if (isBackendAvailable || isForbidden) {
           // Ketika backend tersedia sebagai SSOT (Single Source of Truth),
           // gunakan data ledger resmi backend untuk angka finansial dan status konfirmasi.
           // Hanya tambahkan rincian transaksi lokal bila backend tidak menyediakan rincian.
@@ -773,7 +778,7 @@ export function SetoranKasPage() {
                           <TableCell className='pr-6 text-right'>
                             <div className='flex items-center justify-end gap-1.5'>
                               {/* Tombol Konfirmasi Bendahara */}
-                              {isBendaharaOrAdmin &&
+                              {canConfirmSetoran &&
                                 isSetoranWaiting(item.status) && (
                                   <Button
                                     size='sm'
@@ -785,23 +790,6 @@ export function SetoranKasPage() {
                                   >
                                     <CheckCircle2 className='h-3.5 w-3.5' />
                                     Terima Kas
-                                  </Button>
-                                )}
-
-                              {/* Tombol Edit Konfirmasi jika sudah terkonfirmasi */}
-                              {isBendaharaOrAdmin &&
-                                isSetoranConfirmed(item.status) && (
-                                  <Button
-                                    variant='outline'
-                                    size='sm'
-                                    onClick={() => {
-                                      setSelectedSetoranForConfirm(item)
-                                      setIsConfirmModalOpen(true)
-                                    }}
-                                    className='h-8 text-xs font-medium'
-                                    title='Koreksi / Update Konfirmasi Setoran'
-                                  >
-                                    Ubah Kas
                                   </Button>
                                 )}
 
@@ -1049,25 +1037,29 @@ export function SetoranKasPage() {
                 <div className='flex justify-between'>
                   <span>Total Uang Fisik Disetor:</span>
                   <span className='font-bold text-emerald-700 dark:text-emerald-400'>
-                    {formatRupiah(
-                      selectedSetoranForPrint.uang_fisik ||
-                        selectedSetoranForPrint.total_sistem
-                    )}
+                    {selectedSetoranForPrint.uang_fisik !== null &&
+                    selectedSetoranForPrint.uang_fisik !== undefined
+                      ? formatRupiah(selectedSetoranForPrint.uang_fisik)
+                      : 'Belum Dikonfirmasi'}
                   </span>
                 </div>
                 <div className='flex justify-between border-t pt-1 font-semibold'>
                   <span>Selisih Kas Fisik:</span>
                   <span
                     className={
-                      selectedSetoranForPrint.selisih &&
+                      selectedSetoranForPrint.selisih !== null &&
+                      selectedSetoranForPrint.selisih !== undefined &&
                       selectedSetoranForPrint.selisih < 0
                         ? 'text-destructive'
                         : ''
                     }
                   >
-                    {selectedSetoranForPrint.selisih !== null
-                      ? `${selectedSetoranForPrint.selisih > 0 ? '+' : ''}${formatRupiah(selectedSetoranForPrint.selisih)}`
-                      : 'Rp 0 (Pas)'}
+                    {selectedSetoranForPrint.selisih !== null &&
+                    selectedSetoranForPrint.selisih !== undefined
+                      ? selectedSetoranForPrint.selisih === 0
+                        ? 'Rp 0 (Pas)'
+                        : `${selectedSetoranForPrint.selisih > 0 ? '+' : ''}${formatRupiah(selectedSetoranForPrint.selisih)}`
+                      : '-'}
                   </span>
                 </div>
               </div>

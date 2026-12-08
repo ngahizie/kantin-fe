@@ -171,6 +171,7 @@ export const getStatusBadgeClass = (status: string) => {
     [
       'PENDING',
       'MENUNGGU',
+      'MENUNGGU_KONFIRMASI',
       'MENIPIS',
       'DIKOREKSI',
       'PROSES',
