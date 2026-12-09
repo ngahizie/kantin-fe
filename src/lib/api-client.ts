@@ -20,6 +20,7 @@ declare module 'axios' {
 import { toast } from 'sonner'
 
 import { getCookie, removeCookie } from '@/lib/cookies'
+import { clearStoredAuthUser } from '@/lib/auth-storage'
 import {
   API_ACTIVITY_EVENT,
   isIdleTimeoutErrorMessage,
@@ -181,7 +182,7 @@ apiClient.interceptors.response.use(
       // Token expired atau unauthenticated - bersihkan auth & keranjang kasir (issue #143)
       useCartStore.getState().clearCart()
       localStorage.removeItem('kantin_token')
-      localStorage.removeItem('kantin_user')
+      clearStoredAuthUser()
       sessionStorage.removeItem('kantin_token')
       removeCookie('kantin_access_token')
 

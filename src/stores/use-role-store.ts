@@ -4,6 +4,7 @@ import {
   resolveUserRoleSafe,
   type UserRole,
 } from '@/lib/role-utils'
+import { readStoredAuthUserRaw } from '@/lib/auth-storage'
 
 export type { UserRole }
 
@@ -65,16 +66,6 @@ export function getRoleHomePath(role?: UserRole | string | null): string {
   return '/'
 }
 
-function getStoredUser() {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem('kantin_user')
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
 interface RoleStoreState {
   /** `null` berarti peran belum diketahui / belum terhidrasi (fail-closed, tidak pernah default ke 'admin'). */
   currentRole: UserRole | null
@@ -93,7 +84,12 @@ interface RoleStoreState {
   setUserEmail: (email: string) => void
 }
 
-const storedUser = getStoredUser()
+/**
+ * Store ini adalah cermin (mirror) dari `useAuthStore`: `auth-store` satu-satunya
+ * penulis data pengguna, dan menyinkronkan peran/laporan/nama ke sini. State awal
+ * dihidrasi lewat pembaca storage tunggal (`@/lib/auth-storage`) agar konsisten.
+ */
+const storedUser = readStoredAuthUserRaw()
 const initialStoredRole = storedUser
   ? resolveUserRoleSafe(storedUser.roles, storedUser.currentRole)
   : null

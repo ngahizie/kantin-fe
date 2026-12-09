@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { ROLE_LABELS, type UserRole } from '@/lib/role-utils'
 import * as roleStoreModule from '@/stores/use-role-store'
+import { readStoredAuthUserRaw } from '@/lib/auth-storage'
 
 function getRoleLabel(role: UserRole): string {
   return (
@@ -39,13 +40,6 @@ export const useIdleDialogStore = create<IdleDialogState>((set) => ({
     }),
 }))
 
-interface StoredIdleUser {
-  nama?: string
-  name?: string
-  username?: string
-  currentRole?: string
-}
-
 /**
  * Ambil nama pemegang perangkat dan label peran saat ini sebelum auth di-reset.
  */
@@ -54,18 +48,7 @@ export function captureSessionHolder(override?: {
   role?: string | null
 }): { holderName: string; roleLabel: string } {
   const roleState = roleStoreModule.useRoleStore.getState()
-  let storedUser: StoredIdleUser | null = null
-
-  if (typeof window !== 'undefined') {
-    try {
-      const raw =
-        sessionStorage.getItem('kantin_user') ||
-        localStorage.getItem('kantin_user')
-      storedUser = raw ? (JSON.parse(raw) as StoredIdleUser) : null
-    } catch {
-      storedUser = null
-    }
-  }
+  const storedUser = readStoredAuthUserRaw({ includeSession: true })
 
   const roleKey = (override?.role ||
     roleState.currentRole ||

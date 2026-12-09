@@ -1,4 +1,5 @@
 import { formatDateIso } from '@/lib/formatters'
+import { readStoredAuthUserRaw } from '@/lib/auth-storage'
 
 export const KANTIN_SALDO_STORAGE_KEY = 'kantin_siswa_saldo_overrides'
 
@@ -6,20 +7,10 @@ export const KANTIN_SALDO_STORAGE_KEY = 'kantin_siswa_saldo_overrides'
  * Membaca ID sekolah pengguna yang sedang aktif dari storage autentikasi FE.
  */
 function getCurrentSekolahId(): number | null {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return null
-  }
-  try {
-    const raw = window.localStorage.getItem('kantin_user')
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      const id = parsed?.sekolahId ?? parsed?.sekolah_id
-      if (typeof id === 'number' && !Number.isNaN(id)) {
-        return id
-      }
-    }
-  } catch {
-    // noop
+  const user = readStoredAuthUserRaw()
+  const id = user?.sekolahId ?? user?.sekolah_id
+  if (typeof id === 'number' && !Number.isNaN(id)) {
+    return id
   }
   return null
 }
@@ -219,13 +210,7 @@ export function getStoredTopupTransactions(
 }
 
 function getActiveUser(): { userId?: number | string; nama?: string } | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null
-  try {
-    const raw = window.localStorage.getItem('kantin_user')
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
+  return readStoredAuthUserRaw()
 }
 
 /**
