@@ -107,7 +107,7 @@ export function KoreksiBendaharaPage() {
       apiClient.get('/api/siswa', { params: { batas: 100 } }),
       apiClient.get('/api/saldo/koreksi', { params: { ukuran: 100 } }),
       canAccessSesiTutup
-        ? apiClient.get('/api/kasir/transaksi', {
+        ? apiClient.get('/api/kasir/transaksi/sesi-tutup', {
             params: { ukuran: 100 },
             silent: true,
           } as unknown as Record<string, unknown>)
@@ -173,7 +173,7 @@ export function KoreksiBendaharaPage() {
       setKoreksiList([])
     }
 
-    // 2. Process GET /api/kasir/transaksi
+    // 2. Process GET /api/kasir/transaksi/sesi-tutup
     if (resTx.status === 'fulfilled') {
       const rawData = resTx.value.data as Record<string, unknown> | undefined
       const rawDataObj = rawData?.data as Record<string, unknown> | unknown[] | undefined

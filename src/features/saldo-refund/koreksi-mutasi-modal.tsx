@@ -172,34 +172,65 @@ function KoreksiMutasiFormContent({
       if (initialTransaction) {
         // Pembalik transaksi kasir sesi tertutup (PRD §6.3, §9.2, issue #212)
         // Panggil endpoint resmi transaksi koreksi agar stok dipulihkan dan status transaksi VOID ditegakkan di backend
-        await apiClient.post(
+        const res = await apiClient.post(
           `/api/kasir/transaksi/${initialTransaction.id}/koreksi`,
           {
             alasan: alasan.trim(),
             kodeStruk: String(initialTransaction.id),
           }
         )
+        const resData = (res?.data?.data ?? {}) as Record<string, unknown>
+        const serverTotal = Number(resData.total)
+        const effectiveNominal =
+          Number.isFinite(serverTotal) && serverTotal > 0
+            ? serverTotal
+            : initialTransaction.total
+        const serverSiswaId = Number(resData.siswaId)
+        const effectiveSiswaId =
+          Number.isFinite(serverSiswaId) && serverSiswaId > 0
+            ? serverSiswaId
+            : initialTransaction.siswa_id
+        const effectiveSiswaObj = students.find(
+          (s) => s.siswa_id === effectiveSiswaId
+        )
+        const effectiveSiswaNama =
+          effectiveSiswaObj?.nama ||
+          initialTransaction.siswa_nama ||
+          `Siswa #${effectiveSiswaId}`
+        const effectiveSiswaInfo = effectiveSiswaObj
+          ? `${effectiveSiswaObj.kelas || '-'} (NIS: ${effectiveSiswaObj.nis || '-'})`
+          : initialTransaction.siswa_info || '-'
+        const effectiveSaldoSebelum = effectiveSiswaObj?.saldo ?? 0
+        const effectiveSaldoSetelah = effectiveSaldoSebelum + effectiveNominal
+        const serverRef =
+          typeof resData.nomorStruk === 'string' && resData.nomorStruk.trim()
+            ? resData.nomorStruk.trim()
+            : referensiId.trim()
+        const serverWaktu =
+          typeof resData.voidAt === 'string' && resData.voidAt.trim()
+            ? resData.voidAt
+            : new Date().toISOString()
 
-        const fallbackId = `KOR-${referensiId.trim()}`
+        const fallbackId = `KOR-${serverRef}`
         const fallbackItem: MutasiKoreksiItem = {
           id: fallbackId,
-          referensi_id: referensiId.trim(),
-          referensiId: referensiId.trim(),
-          waktu: new Date().toISOString(),
-          siswa_id: Number(selectedSiswaId),
-          siswaId: Number(selectedSiswaId),
-          siswa_nama: siswaNama,
-          siswaNama,
-          siswa_info: siswaInfo,
-          siswaInfo,
+          referensi_id: serverRef,
+          referensiId: serverRef,
+          waktu: serverWaktu,
+          siswa_id: effectiveSiswaId,
+          siswaId: effectiveSiswaId,
+          siswa_nama: effectiveSiswaNama,
+          siswaNama: effectiveSiswaNama,
+          siswa_info: effectiveSiswaInfo,
+          siswaInfo: effectiveSiswaInfo,
           jenis_koreksi: 'PEMBALIK_TRANSAKSI_KASIR',
           jenisKoreksi: 'PEMBALIK_TRANSAKSI_KASIR',
           arah: 'KREDIT',
-          nominal: nominalNum,
-          saldo_sebelum: saldoSaatIni,
-          saldoSebelum: saldoSaatIni,
-          saldo_setelah: saldoSetelah,
-          saldoSetelah,
+          nominal: effectiveNominal,
+          saldo_sebelum: effectiveSaldoSebelum,
+          saldoSebelum: effectiveSaldoSebelum,
+          saldo_setelah: effectiveSaldoSetelah,
+          saldoSetelah: effectiveSaldoSetelah,
           alasan: alasan.trim(),
           keterangan: alasan.trim(),
           bendahara_id: auth.user?.userId ? Number(auth.user.userId) : 0,
@@ -331,6 +362,7 @@ function KoreksiMutasiFormContent({
           <Select
             value={jenisKoreksi}
             onValueChange={(val) => setJenisKoreksi(val as JenisKoreksi)}
+            disabled={Boolean(initialTransaction)}
           >
             <SelectTrigger className='text-xs'>
               <SelectValue />
@@ -362,7 +394,11 @@ function KoreksiMutasiFormContent({
         </div>
 
         {/* Select Box Siswa */}
-        <Select value={selectedSiswaId} onValueChange={setSelectedSiswaId}>
+        <Select
+          value={selectedSiswaId}
+          onValueChange={setSelectedSiswaId}
+          disabled={Boolean(initialTransaction)}
+        >
           <SelectTrigger className='text-xs'>
             <SelectValue placeholder='Pilih Siswa...' />
           </SelectTrigger>
@@ -402,6 +438,14 @@ function KoreksiMutasiFormContent({
         </div>
       </div>
 
+      {Boolean(initialTransaction) && (
+        <div className='rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300'>
+          Mode pembalik transaksi sesi tutup (#{initialTransaction?.id}): siswa,
+          jenis koreksi, arah pengembalian, dan nominal dikunci sesuai
+          transaksi asal agar sesuai pembukuan backend.
+        </div>
+      )}
+
       {/* Arah Mutasi & Nominal Koreksi */}
       <div className='space-y-3'>
         <div className='space-y-1.5'>
@@ -409,43 +453,48 @@ function KoreksiMutasiFormContent({
             Arah Perubahan Saldo:
           </Label>
           <div className='grid grid-cols-2 gap-3'>
-            <div
-              onClick={() => setArah('DEBIT')}
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-all select-none ${
-                arah === 'DEBIT'
-                  ? 'border-destructive/50 bg-destructive/10 text-destructive font-semibold'
-                  : 'border-border bg-card hover:bg-muted/40 text-foreground'
-              }`}
-            >
-              <ArrowDownRight className='mt-0.5 h-4 w-4 text-destructive' />
-              <div>
-                <span className='block text-xs font-bold'>
-                  Kurangi Saldo Siswa
-                </span>
-                <span className='mt-0.5 block text-[11px] leading-tight text-muted-foreground'>
-                  Untuk koreksi kelebihan isi saldo atau transaksi salah.
-                </span>
-              </div>
-            </div>
-
-            <div
-              onClick={() => setArah('KREDIT')}
-              className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-all select-none ${
-                arah === 'KREDIT'
-                  ? 'border-emerald-500/50 bg-emerald-50/70 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 font-semibold'
-                  : 'border-border bg-card hover:bg-muted/40 text-foreground'
-              }`}
-            >
-              <ArrowUpRight className='mt-0.5 h-4 w-4 text-emerald-600 dark:text-emerald-400' />
-              <div>
-                <span className='block text-xs font-bold'>
-                  Tambah Saldo Siswa
-                </span>
-                <span className='mt-0.5 block text-[11px] leading-tight text-muted-foreground'>
-                  Untuk pengembalian saldo siswa karena kasir salah potong.
-                </span>
-              </div>
-            </div>
+            {(
+              [
+                {
+                  value: 'DEBIT' as const,
+                  title: 'Kurangi Saldo Siswa',
+                  desc: 'Untuk koreksi kelebihan isi saldo atau transaksi salah.',
+                  activeClass:
+                    'border-destructive/50 bg-destructive/10 text-destructive font-semibold',
+                  Icon: ArrowDownRight,
+                  iconClass: 'text-destructive',
+                },
+                {
+                  value: 'KREDIT' as const,
+                  title: 'Tambah Saldo Siswa',
+                  desc: 'Untuk pengembalian saldo siswa karena kasir salah potong.',
+                  activeClass:
+                    'border-emerald-500/50 bg-emerald-50/70 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 font-semibold',
+                  Icon: ArrowUpRight,
+                  iconClass: 'text-emerald-600 dark:text-emerald-400',
+                },
+              ] as const
+            ).map(({ value, title, desc, activeClass, Icon, iconClass }) => (
+              <button
+                key={value}
+                type='button'
+                disabled={Boolean(initialTransaction)}
+                onClick={() => setArah(value)}
+                className={`flex w-full cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition-all select-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                  arah === value
+                    ? activeClass
+                    : 'border-border bg-card hover:bg-muted/40 text-foreground'
+                }`}
+              >
+                <Icon className={`mt-0.5 h-4 w-4 ${iconClass}`} />
+                <div>
+                  <span className='block text-xs font-bold'>{title}</span>
+                  <span className='mt-0.5 block text-[11px] leading-tight text-muted-foreground'>
+                    {desc}
+                  </span>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
 
@@ -462,6 +511,7 @@ function KoreksiMutasiFormContent({
                   type='button'
                   variant='outline'
                   size='sm'
+                  disabled={Boolean(initialTransaction)}
                   onClick={() => setNominalStr(amt.toString())}
                   className='h-6 px-2 font-mono text-[10px] tabular-nums'
                 >
@@ -480,6 +530,8 @@ function KoreksiMutasiFormContent({
               min='1'
               step='any'
               value={nominalStr}
+              disabled={Boolean(initialTransaction)}
+              readOnly={Boolean(initialTransaction)}
               onChange={(e) => setNominalStr(e.target.value)}
               placeholder='0'
               className='pl-9 font-mono text-sm font-semibold tabular-nums'
