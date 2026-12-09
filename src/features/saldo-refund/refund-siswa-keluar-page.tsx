@@ -59,7 +59,13 @@ export function RefundSiswaKeluarPage() {
           apiClient.get('/api/saldo/refund/kandidat', {
             params: { hanyaTidakAktif: true },
           }),
-          apiClient.get('/api/siswa', { params: { batas: 50, hanyaTidakAktif: true } }),
+          apiClient.get('/api/siswa', {
+            params: {
+              q: searchQuery.trim() || undefined,
+              batas: 50,
+              hanyaTidakAktif: true,
+            },
+          }),
         ])
         if (!isMounted) return
 
@@ -148,11 +154,15 @@ export function RefundSiswaKeluarPage() {
         }
       }
     }
-    void loadInitialData()
+    const delayMs = searchQuery.trim() ? 300 : 0
+    const timer = setTimeout(() => {
+      void loadInitialData()
+    }, delayMs)
     return () => {
       isMounted = false
+      clearTimeout(timer)
     }
-  }, [])
+  }, [searchQuery])
 
 
 
