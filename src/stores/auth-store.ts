@@ -13,10 +13,16 @@ import {
   resolveRoleFromPeran,
   resolveUserRoleSafe,
 } from '@/lib/role-utils'
+import {
+  AUTH_USER_STORAGE,
+  clearStoredAuthUser,
+  normalizeStoredUserRole,
+  readStoredAuthUser,
+  writeStoredAuthUser,
+} from '@/lib/auth-storage'
 
 const ACCESS_TOKEN_COOKIE = 'kantin_access_token'
 const ACCESS_TOKEN_STORAGE = 'kantin_token'
-const AUTH_USER_STORAGE = 'kantin_user'
 
 export interface AuthUser {
   userId: string | number
@@ -57,13 +63,6 @@ interface AuthState {
   }
 }
 
-function normalizeUserRole(user: AuthUser): AuthUser | null {
-  const effectiveRole = resolveUserRoleSafe(user.roles, user.currentRole)
-  if (!effectiveRole) return null
-  if (effectiveRole === user.currentRole) return user
-  return { ...user, currentRole: effectiveRole }
-}
-
 function reconcilePeranWithUser(
   peran: string | undefined,
   existingUser: AuthUser | null
@@ -85,18 +84,6 @@ function reconcilePeranWithUser(
   }
 
   return mapped
-}
-
-function parseStoredUser(): AuthUser | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(AUTH_USER_STORAGE)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as AuthUser
-    return normalizeUserRole(parsed)
-  } catch {
-    return null
-  }
 }
 
 function parseStoredToken(): string {
@@ -133,7 +120,7 @@ function syncRoleStoreFromUser(user: AuthUser | null) {
 
 export const useAuthStore = create<AuthState>()((set, get) => {
   const initialToken = parseStoredToken()
-  const initialUser = parseStoredUser()
+  const initialUser = readStoredAuthUser()
 
   if (initialUser) {
     syncRoleStoreFromUser(initialUser)
@@ -146,12 +133,12 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       idleTimeoutSeconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
 
       setUser: (user) => {
-        const normalizedUser = user ? normalizeUserRole(user) : null
+        const normalizedUser = user ? normalizeStoredUserRole(user) : null
         if (normalizedUser) {
-          localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(normalizedUser))
+          writeStoredAuthUser(normalizedUser)
           syncRoleStoreFromUser(normalizedUser)
         } else {
-          localStorage.removeItem(AUTH_USER_STORAGE)
+          clearStoredAuthUser()
           syncRoleStoreFromUser(null)
         }
         // Kosongkan keranjang agar tidak membawa item dari sesi sebelumnya (issue #143)
@@ -179,7 +166,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       reset: () => {
         removeCookie(ACCESS_TOKEN_COOKIE)
         localStorage.removeItem(ACCESS_TOKEN_STORAGE)
-        localStorage.removeItem(AUTH_USER_STORAGE)
+        clearStoredAuthUser()
         clearSharedIdleActivityAt()
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.removeItem(ACCESS_TOKEN_STORAGE)
@@ -235,7 +222,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
           if (res.status === 200) {
             const konteks = (res.data as { data?: AuthMePayload })?.data
             const detik = Number(konteks?.idleTimeoutSeconds)
-            const currentUser = get().auth.user || parseStoredUser()
+            const currentUser = get().auth.user || readStoredAuthUser()
             const reconciledRole = reconcilePeranWithUser(
               konteks?.peran,
               currentUser
@@ -268,7 +255,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
                   currentRole: updatedRole,
                   ...(allowedReports !== undefined ? { allowedReports } : {}),
                 }
-                localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(nextUser))
+                writeStoredAuthUser(nextUser)
               }
             } else if (!currentUser && reconciledRole && konteks?.userId) {
               nextUser = {
@@ -281,7 +268,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
                 currentRole: reconciledRole,
                 ...(allowedReports !== undefined ? { allowedReports } : {}),
               }
-              localStorage.setItem(AUTH_USER_STORAGE, JSON.stringify(nextUser))
+              writeStoredAuthUser(nextUser)
             }
 
             set((state) => ({
@@ -335,7 +322,7 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       },
 
       hasRole: (allowedRoles: UserRole[], requiredReports?: string[]) => {
-        const user = get().auth.user || parseStoredUser()
+        const user = get().auth.user || readStoredAuthUser()
         const activeRole =
           (user ? resolveUserRoleSafe(user.roles, user.currentRole) : null) ??
           useRoleStore.getState().currentRole
