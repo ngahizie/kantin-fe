@@ -82,7 +82,10 @@ export function KontrolSiswaPage() {
       setIsLoading(true)
       try {
         const siswaRes = await apiClient.get('/api/siswa', {
-          params: { batas: 50 },
+          params: {
+            q: searchQuery.trim() || undefined,
+            batas: 50,
+          },
         })
         const rawList = Array.isArray(siswaRes.data?.data)
           ? (siswaRes.data.data as RawInfoSiswaItem[])
@@ -175,11 +178,15 @@ export function KontrolSiswaPage() {
       }
     }
 
-    void loadStudentsAndKontrol()
+    const delayMs = searchQuery.trim() ? 300 : 0
+    const timer = setTimeout(() => {
+      void loadStudentsAndKontrol()
+    }, delayMs)
     return () => {
       isMounted = false
+      clearTimeout(timer)
     }
-  }, [])
+  }, [searchQuery])
 
 
 

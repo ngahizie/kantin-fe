@@ -154,29 +154,18 @@ function RefundOrangTuaFormContent({
       const formData = new FormData()
       formData.append('file', file)
 
-      // Try actual backend endpoint or mock
-      const uploadRes = await apiClient
-        .post('/api/storage/upload', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
-        .catch(() => {
-          // Simulation data URL if upload failed/in demo
-          return {
-            data: {
-              data: {
-                url: URL.createObjectURL(file),
-              },
-            },
-          }
-        })
+      const uploadRes = await apiClient.post('/api/storage/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
 
-      const uploadedUrl =
-        uploadRes.data?.data?.url ||
-        uploadRes.data?.url ||
-        URL.createObjectURL(file)
+      const uploadedUrl = uploadRes.data?.data?.url || uploadRes.data?.url
+      if (!uploadedUrl) {
+        throw new Error('URL berkas tidak ditemukan')
+      }
       setBuktiUrl(uploadedUrl)
       toast.success('Bukti transaksi berhasil diunggah')
     } catch {
+      e.target.value = ''
       toast.error('Gagal mengunggah bukti transaksi')
     } finally {
       setIsUploading(false)
@@ -211,10 +200,18 @@ function RefundOrangTuaFormContent({
 
     setIsSubmitting(true)
     const refNo = clientRefNo
-    const cleanCatatan = (
+    const transferDetail =
+      metode === 'TRANSFER_BANK'
+        ? ` | ${finalBankName} ${noRekening.trim()} a.n. ${namaRekening.trim()}`
+        : ''
+    const buktiDetail = buktiUrl ? ` | Bukti: ${buktiUrl}` : ''
+    const baseCatatan =
       catatan.trim() ||
       `Refund saldo ke orang tua: ${namaPenerima.trim()} (${metode})`
-    ).slice(0, 255)
+    const cleanCatatan = `${baseCatatan}${transferDetail}${buktiDetail}`.slice(
+      0,
+      255
+    )
 
     const payload = {
       siswaId: siswa.siswa_id,
