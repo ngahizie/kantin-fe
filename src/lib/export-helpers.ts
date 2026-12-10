@@ -16,17 +16,14 @@ export function getSchoolProfile(): SchoolProfile {
   try {
     const user = useAuthStore.getState().auth.user
     const sekolahId = user?.sekolahId
-    const name = user?.sekolahNama || 'SMP NEGERI 1 SKOOLIA'
-    const address =
-      sekolahId === 10 || /10/.test(name)
-        ? 'Jl. Diponegoro No. 10, Lingkungan Pendidikan SKOOLIA'
-        : 'Jl. Merdeka No. 1, Lingkungan Pendidikan SKOOLIA'
+    const name = user?.sekolahNama || 'Kantin SKOOLIA'
+    const address = ''
     const logoBase64 = getSchoolLogoBase64(sekolahId, name)
     return { name, address, logoBase64 }
   } catch {
     return {
-      name: 'SMP NEGERI 1 SKOOLIA',
-      address: 'Jl. Merdeka No. 1, Lingkungan Pendidikan SKOOLIA',
+      name: 'Kantin SKOOLIA',
+      address: '',
       logoBase64: SCHOOL_LOGO_BASE64,
     }
   }
