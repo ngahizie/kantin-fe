@@ -167,12 +167,16 @@ async function assertNoSidebarLabelTruncation(
 
   const labelSpans = Array.from(
     screen.container.querySelectorAll(
-      '[data-slot="sidebar-menu-button"] > span:last-child, [data-slot="sidebar-menu-sub-button"] > span:last-child'
+      '[data-slot="sidebar-menu-button"] span, [data-slot="sidebar-menu-sub-button"] span'
     )
   ) as HTMLElement[]
 
   expect(labelSpans.length).toBeGreaterThan(0)
   for (const span of labelSpans) {
+    expect(
+      getComputedStyle(span).textOverflow,
+      `Label "${span.textContent}" memakai text-overflow: ellipsis`
+    ).not.toBe('ellipsis')
     expect(
       span.scrollWidth,
       `Label "${span.textContent}" terpotong (${span.scrollWidth} > ${span.clientWidth})`
@@ -180,34 +184,51 @@ async function assertNoSidebarLabelTruncation(
   }
 }
 
-  it('menampilkan seluruh label menu sidebar bendahara termasuk Penyesuaian Saldo Bendahara utuh tanpa terpotong elipsis (...)', async () => {
-    await page.viewport(1280, 800)
-    mockCurrentRole = 'bendahara'
-    const screen = await render(
-      <LayoutProvider>
-        <SidebarProvider defaultOpen={true}>
-          <Sidebar />
-        </SidebarProvider>
-      </LayoutProvider>
-    )
+  it.each([
+    {
+      role: 'bendahara',
+      collapsibles: ['Manajemen Stok', 'Laporan Keuangan'],
+    },
+    {
+      role: 'admin',
+      collapsibles: ['Laporan Keuangan', 'Pengaturan Kantin'],
+    },
+    {
+      role: 'pengelola',
+      collapsibles: ['Manajemen Stok', 'Laporan Keuangan'],
+    },
+    {
+      role: 'tu',
+      collapsibles: ['Laporan Keuangan'],
+    },
+    {
+      role: 'kepsek',
+      collapsibles: ['Laporan Keuangan'],
+    },
+    {
+      role: 'kasir',
+      collapsibles: [],
+    },
+  ])(
+    'menampilkan seluruh label menu dan header sidebar peran $role utuh tanpa ellipsis (...)',
+    async ({ role, collapsibles }) => {
+      await page.viewport(1280, 800)
+      mockCurrentRole = role
+      const screen = await render(
+        <LayoutProvider>
+          <SidebarProvider defaultOpen={true}>
+            <Sidebar />
+          </SidebarProvider>
+        </LayoutProvider>
+      )
 
-    const targetLabel = screen.getByText('Penyesuaian Saldo Bendahara')
-    await expect.element(targetLabel).toBeVisible()
+      if (role === 'bendahara') {
+        await expect
+          .element(screen.getByText('Penyesuaian Saldo Bendahara'))
+          .toBeVisible()
+      }
 
-    await assertNoSidebarLabelTruncation(screen, ['Manajemen Stok', 'Laporan Keuangan'])
-  })
-
-  it('menampilkan seluruh label menu sidebar admin utuh tanpa terpotong elipsis (...)', async () => {
-    await page.viewport(1280, 800)
-    mockCurrentRole = 'admin'
-    const screen = await render(
-      <LayoutProvider>
-        <SidebarProvider defaultOpen={true}>
-          <Sidebar />
-        </SidebarProvider>
-      </LayoutProvider>
-    )
-
-    await assertNoSidebarLabelTruncation(screen, ['Laporan Keuangan', 'Pengaturan Kantin'])
-  })
+      await assertNoSidebarLabelTruncation(screen, collapsibles)
+    }
+  )
 })
