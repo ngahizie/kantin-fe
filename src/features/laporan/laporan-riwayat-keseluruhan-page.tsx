@@ -53,6 +53,8 @@ import {
   isForbiddenError,
 } from './components'
 import { laporanApi } from './api/laporan-api'
+import { usePengaturanStore } from '@/stores/use-pengaturan-store'
+import { useRoleStore } from '@/stores/use-role-store'
 import {
   type RiwayatTransaksiKeseluruhanItem,
   type LaporanFilterParams,
@@ -60,6 +62,10 @@ import {
 } from './types'
 
 export function LaporanRiwayatKeseluruhanPage() {
+  const namaKantin = usePengaturanStore((s) => s.pengaturan.namaKantin)
+  const canteenName = useRoleStore((s) => s.canteenName)
+  const storeName = (namaKantin || canteenName || 'Kantin SKOOLIA').trim()
+  const safeStoreName = escapeHtml(storeName.toUpperCase())
   const [transaksiList, setTransaksiList] = useState<RiwayatTransaksiKeseluruhanItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isForbidden, setIsForbidden] = useState(false)
@@ -339,7 +345,7 @@ export function LaporanRiwayatKeseluruhanPage() {
 <body>
   <div class="header">
     <img src="/logo.png" style="height: 28px; width: auto; margin-bottom: 4px;" alt="Logo Skoolia" />
-    <div class="store-name">KANTIN SKOOLIA</div>
+    <div class="store-name">${safeStoreName}</div>
     <div class="sub-title">${safeTitle}</div>
     <div class="ref-badge">${safeRefId}</div>
   </div>
@@ -412,7 +418,7 @@ export function LaporanRiwayatKeseluruhanPage() {
 
   <div class="footer">
     <p>Simpan struk ini sebagai bukti transaksi resmi kantin sekolah.</p>
-    <p>*** KANTIN SKOOLIA ***</p>
+    <p>*** ${safeStoreName} ***</p>
   </div>
 </body>
 </html>`
@@ -807,7 +813,7 @@ export function LaporanRiwayatKeseluruhanPage() {
                         alt="Logo Skoolia"
                         className="h-5 w-5 object-contain"
                       />
-                      <span>KANTIN SKOOLIA</span>
+                      <span>{storeName.toUpperCase()}</span>
                     </div>
                     <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
                       {receiptTitle}

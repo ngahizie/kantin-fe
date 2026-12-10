@@ -749,6 +749,43 @@ export const laporanApi = {
       }
     }
 
+    if (needsSiswaLookup) {
+      const missingIds = Array.from(
+        new Set(
+          rawList
+            .filter((r) => !r.siswaNama && !r.siswa_nama)
+            .map((r) => Number(r.siswaId ?? r.siswa_id ?? 0))
+            .filter((id) => id > 0 && !siswaMap.has(id))
+        )
+      ).slice(0, 20)
+
+      if (missingIds.length > 0) {
+        const extraRes = await Promise.all(
+          missingIds.map((id) =>
+            apiClient
+              .get<ApiResponse<{ profil?: Record<string, unknown> }>>(
+                `/api/laporan/siswa/${id}/riwayat`,
+                {
+                  silent: true,
+                  skipToast: true,
+                }
+              )
+              .catch(() => null)
+          )
+        )
+        extraRes.forEach((resItem, index) => {
+          const profil = resItem?.data?.data?.profil
+          if (!profil) return
+          const id = missingIds[index]
+          siswaMap.set(id, {
+            nama: String(profil.nama || `Siswa #${id}`),
+            nis: String(profil.nis || '-'),
+            kelas: String(profil.kelas || '-'),
+          })
+        })
+      }
+    }
+
     const titikMap = new Map<number, string>()
     const rawTitik = Array.isArray(titikRes?.data?.data) ? titikRes.data.data : []
     for (const t of rawTitik) {
