@@ -138,9 +138,9 @@ const CloseSessionModalBody: React.FC<CloseSessionModalProps> = ({
   const totalTunai = rekap?.totalTunai
   const totalSaldo = rekap?.totalSaldo
 
-  // Kas tunai seharusnya: prioritas totalTunai dari BE (C.2d), fallback ke totalBersih jika belum ada
+  // Kas tunai seharusnya: selalu bersumber dari kalkulasi otoritatif rekap/sesi server (C.2d),
+  // bukan dari snapshot localStorage agar tidak basi jika rekap berubah
   const kasSeharusnya =
-    initialLock?.kasSeharusnya ??
     rekap?.totalTunai ??
     rekap?.totalBersih ??
     sesi?.totalBersih ??
