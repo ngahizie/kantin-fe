@@ -37,18 +37,23 @@ vi.mock('@/components/theme-switch', () => ({
   ThemeSwitch: () => <div>Theme</div>,
 }))
 
+let mockSearch: { siswaId?: number } = {}
+const navigateMock = vi.fn()
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}
     </a>
   ),
+  useSearch: () => mockSearch,
+  useNavigate: () => navigateMock,
 }))
 
 describe('LaporanRiwayatSiswaPage Security & Hardening UI Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.history.replaceState({}, '', '/laporan/riwayat-siswa')
+    mockSearch = {}
   })
 
   afterEach(() => {
@@ -129,7 +134,7 @@ describe('LaporanRiwayatSiswaPage Security & Hardening UI Tests', () => {
   }
 
   it('menolak parameter siswaId yang tidak terdaftar di sekolah dan tidak membuat phantom profile (SEC-03)', async () => {
-    window.history.replaceState({}, '', '/laporan/riwayat-siswa?siswaId=999')
+    mockSearch = { siswaId: 999 }
 
     vi.spyOn(apiClient, 'get').mockImplementation((url: string) => {
       if (url.includes('/api/laporan/saldo-mengendap/siswa')) {
@@ -142,7 +147,9 @@ describe('LaporanRiwayatSiswaPage Security & Hardening UI Tests', () => {
 
     await expect.element(screen.getByText('Pilih Siswa Terlebih Dahulu')).toBeInTheDocument()
     expect(toast.error).toHaveBeenCalledWith('Siswa Tidak Ditemukan', expect.anything())
-    expect(window.location.search).not.toContain('siswaId=999')
+    expect(navigateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ search: {}, replace: true })
+    )
   })
 
   it('aman dari crash saat melakukan pencarian pada data siswa yang memiliki properti kosong/null (SEC-05)', async () => {
