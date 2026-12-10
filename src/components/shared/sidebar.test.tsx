@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import '@/styles/index.css'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -156,4 +156,79 @@ describe('Sidebar border styling', () => {
       .element(screen.getByText('Manajemen Stok'))
       .not.toBeInTheDocument()
   })
+
+async function assertNoSidebarLabelTruncation(
+  screen: Awaited<ReturnType<typeof render>>,
+  collapsibleNames: string[]
+) {
+  for (const name of collapsibleNames) {
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(name, 'i') }))
+  }
+
+  const labelSpans = Array.from(
+    screen.container.querySelectorAll(
+      '[data-slot="sidebar-menu-button"] span, [data-slot="sidebar-menu-sub-button"] span'
+    )
+  ) as HTMLElement[]
+
+  expect(labelSpans.length).toBeGreaterThan(0)
+  for (const span of labelSpans) {
+    expect(
+      getComputedStyle(span).textOverflow,
+      `Label "${span.textContent}" memakai text-overflow: ellipsis`
+    ).not.toBe('ellipsis')
+    expect(
+      span.scrollWidth,
+      `Label "${span.textContent}" terpotong (${span.scrollWidth} > ${span.clientWidth})`
+    ).toBeLessThanOrEqual(span.clientWidth)
+  }
+}
+
+  it.each([
+    {
+      role: 'bendahara',
+      collapsibles: ['Manajemen Stok', 'Laporan Keuangan'],
+    },
+    {
+      role: 'admin',
+      collapsibles: ['Laporan Keuangan', 'Pengaturan Kantin'],
+    },
+    {
+      role: 'pengelola',
+      collapsibles: ['Manajemen Stok', 'Laporan Keuangan'],
+    },
+    {
+      role: 'tu',
+      collapsibles: ['Laporan Keuangan'],
+    },
+    {
+      role: 'kepsek',
+      collapsibles: ['Laporan Keuangan'],
+    },
+    {
+      role: 'kasir',
+      collapsibles: [],
+    },
+  ])(
+    'menampilkan seluruh label menu dan header sidebar peran $role utuh tanpa ellipsis (...)',
+    async ({ role, collapsibles }) => {
+      await page.viewport(1280, 800)
+      mockCurrentRole = role
+      const screen = await render(
+        <LayoutProvider>
+          <SidebarProvider defaultOpen={true}>
+            <Sidebar />
+          </SidebarProvider>
+        </LayoutProvider>
+      )
+
+      if (role === 'bendahara') {
+        await expect
+          .element(screen.getByText('Penyesuaian Saldo Bendahara'))
+          .toBeVisible()
+      }
+
+      await assertNoSidebarLabelTruncation(screen, collapsibles)
+    }
+  )
 })

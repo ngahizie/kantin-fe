@@ -40,11 +40,11 @@ export function TeamSwitcher({ teams }: TeamSwitcherProps) {
               <activeTeam.logo className='size-4' />
             )}
           </div>
-          <div className='grid flex-1 text-start text-sm leading-snug group-data-[collapsible=icon]:hidden'>
-            <span className='truncate font-semibold'>
+          <div className='grid flex-1 min-w-0 text-start text-sm leading-snug group-data-[collapsible=icon]:hidden'>
+            <span className='whitespace-normal wrap-break-word font-semibold'>
               {activeTeam.name}
             </span>
-            <span className='truncate text-xs text-muted-foreground'>{activeTeam.plan}</span>
+            <span className='whitespace-normal wrap-break-word text-xs text-muted-foreground'>{activeTeam.plan}</span>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>
