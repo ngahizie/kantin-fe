@@ -763,25 +763,26 @@ export const laporanApi = {
         const extraRes = await Promise.all(
           missingIds.map((id) =>
             apiClient
-              .get<ApiResponse<Record<string, unknown>>>(`/api/siswa/manajemen/${id}`, {
-                silent: true,
-                skipToast: true,
-              })
+              .get<ApiResponse<{ profil?: Record<string, unknown> }>>(
+                `/api/laporan/siswa/${id}/riwayat`,
+                {
+                  silent: true,
+                  skipToast: true,
+                }
+              )
               .catch(() => null)
           )
         )
-        for (const resItem of extraRes) {
-          const s = resItem?.data?.data
-          if (!s) continue
-          const id = Number(s.siswaId ?? s.id ?? 0)
-          if (id > 0) {
-            siswaMap.set(id, {
-              nama: String(s.nama || `Siswa #${id}`),
-              nis: String(s.nis || '-'),
-              kelas: String(s.kelas || '-'),
-            })
-          }
-        }
+        extraRes.forEach((resItem, index) => {
+          const profil = resItem?.data?.data?.profil
+          if (!profil) return
+          const id = missingIds[index]
+          siswaMap.set(id, {
+            nama: String(profil.nama || `Siswa #${id}`),
+            nis: String(profil.nis || '-'),
+            kelas: String(profil.kelas || '-'),
+          })
+        })
       }
     }
 
