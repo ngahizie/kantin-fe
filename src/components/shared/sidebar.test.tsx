@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import '@/styles/index.css'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -155,5 +155,59 @@ describe('Sidebar border styling', () => {
     await expect
       .element(screen.getByText('Manajemen Stok'))
       .not.toBeInTheDocument()
+  })
+
+async function assertNoSidebarLabelTruncation(
+  screen: Awaited<ReturnType<typeof render>>,
+  collapsibleNames: string[]
+) {
+  for (const name of collapsibleNames) {
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(name, 'i') }))
+  }
+
+  const labelSpans = Array.from(
+    screen.container.querySelectorAll(
+      '[data-slot="sidebar-menu-button"] > span:last-child, [data-slot="sidebar-menu-sub-button"] > span:last-child'
+    )
+  ) as HTMLElement[]
+
+  expect(labelSpans.length).toBeGreaterThan(0)
+  for (const span of labelSpans) {
+    expect(
+      span.scrollWidth,
+      `Label "${span.textContent}" terpotong (${span.scrollWidth} > ${span.clientWidth})`
+    ).toBeLessThanOrEqual(span.clientWidth)
+  }
+}
+
+  it('menampilkan seluruh label menu sidebar bendahara termasuk Penyesuaian Saldo Bendahara utuh tanpa terpotong elipsis (...)', async () => {
+    await page.viewport(1280, 800)
+    mockCurrentRole = 'bendahara'
+    const screen = await render(
+      <LayoutProvider>
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar />
+        </SidebarProvider>
+      </LayoutProvider>
+    )
+
+    const targetLabel = screen.getByText('Penyesuaian Saldo Bendahara')
+    await expect.element(targetLabel).toBeVisible()
+
+    await assertNoSidebarLabelTruncation(screen, ['Manajemen Stok', 'Laporan Keuangan'])
+  })
+
+  it('menampilkan seluruh label menu sidebar admin utuh tanpa terpotong elipsis (...)', async () => {
+    await page.viewport(1280, 800)
+    mockCurrentRole = 'admin'
+    const screen = await render(
+      <LayoutProvider>
+        <SidebarProvider defaultOpen={true}>
+          <Sidebar />
+        </SidebarProvider>
+      </LayoutProvider>
+    )
+
+    await assertNoSidebarLabelTruncation(screen, ['Laporan Keuangan', 'Pengaturan Kantin'])
   })
 })
