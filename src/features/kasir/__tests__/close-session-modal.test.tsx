@@ -675,4 +675,66 @@ describe('CloseSessionModal (Blind Count & Anti-Kecurangan Rekonsiliasi)', () =>
       .element(screenSaldo.getByText(/Saldo Rp\s*24\.000\s*·\s*2\s*transaksi/))
       .toBeInTheDocument()
   })
+
+  it('selalu memprioritaskan rekap/sesi otoritatif terbaru di atas initialLock.kasSeharusnya yang basi di localStorage', async () => {
+    const tutupSpy = vi.spyOn(kasirApi, 'tutupSesi').mockResolvedValue({
+      ...sampleSesi,
+      status: 'DITUTUP',
+      uangFisik: 100000,
+      selisih: -60000,
+    })
+
+    // Simulasikan lock tersimpan lebih awal saat kasSeharusnya baru 50.000
+    saveCloseSessionLock(sampleSesi, 100000, '', 50000)
+
+    const liveRekap: RekapSesiData = {
+      sesiKasirId: 41,
+      jumlahTransaksi: 4,
+      jumlahVoid: 0,
+      totalBruto: 180000,
+      totalVoid: 0,
+      totalBersih: 180000,
+      jumlahTunai: 3,
+      jumlahSaldo: 1,
+      totalTunai: 160000,
+      totalSaldo: 20000,
+    }
+
+    const screen = await render(
+      <CloseSessionModal
+        open={true}
+        onOpenChange={vi.fn()}
+        sesi={sampleSesi}
+        rekap={liveRekap}
+      />
+    )
+
+    // Nominal kas fisik tetap terkunci pada 100.000, namun kasSeharusnya & selisih mengikuti rekap terbaru (160.000)
+    await expect
+      .element(screen.getByText('Cek Selisih Uang & Tutup Sesi Kasir'))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Rp 160.000', { exact: true }))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByText('Rp 50.000', { exact: true }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByText(/Kekurangan Kas:\s*-Rp\s*60\.000/))
+      .toBeInTheDocument()
+
+    await userEvent.fill(
+      screen.getByLabelText(/Catatan \/ Keterangan Selisih/i),
+      'Ada transaksi tunai tambahan setelah penguncian awal'
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: /Konfirmasi & Tutup Kasir/i })
+    )
+
+    expect(tutupSpy).toHaveBeenCalledWith(41, {
+      uangFisik: 100000,
+      selisih: -60000,
+      catatan: 'Ada transaksi tunai tambahan setelah penguncian awal',
+    })
+  })
 })
