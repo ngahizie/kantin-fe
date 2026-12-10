@@ -1,5 +1,5 @@
 import { TableToolbar } from '@/components/data-table'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   ArrowLeft,
   FileText,
@@ -10,7 +10,7 @@ import {
   User,
   X,
 } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -61,6 +61,24 @@ import {
 } from './types'
 
 export function LaporanRiwayatSiswaPage() {
+  const navigate = useNavigate()
+  const search = useSearch({ strict: false }) as { siswaId?: unknown }
+  // Nilai awal diambil sekali saat mount; selanjutnya state halaman yang memimpin dan URL disinkronkan lewat router.
+  const initialSiswaIdRef = useRef<unknown>(search.siswaId)
+  const navigateRef = useRef(navigate)
+  useEffect(() => {
+    navigateRef.current = navigate
+  })
+
+  // Identitas fungsi dijaga stabil agar efek pemuatan data tidak berjalan ulang saat router me-render ulang.
+  const syncSiswaIdToUrl = useCallback((siswaId: number | null) => {
+    void navigateRef.current({
+      to: '/laporan/riwayat-siswa',
+      search: siswaId === null ? {} : { siswaId },
+      replace: true,
+    })
+  }, [])
+
   const [siswaList, setSiswaList] = useState<SiswaSaldoDetail[]>([])
   const [selectedSiswaId, setSelectedSiswaId] = useState<number | null>(null)
   const [searchStudentQuery, setSearchStudentQuery] = useState('')
@@ -112,10 +130,8 @@ export function LaporanRiwayatSiswaPage() {
         if (!isMounted) return
         setSiswaList(list)
 
-        const searchParams = new URLSearchParams(window.location.search)
-        const paramId = searchParams.get('siswaId')
-        const rawId = paramId ? Number(paramId) : null
-        const initialId = rawId !== null && Number.isInteger(rawId) && rawId > 0 ? rawId : null
+        const rawId = Number(initialSiswaIdRef.current)
+        const initialId = Number.isInteger(rawId) && rawId > 0 ? rawId : null
 
         if (initialId) {
           const initialStudent = list.find((s) => s.siswaId === initialId)
@@ -130,9 +146,7 @@ export function LaporanRiwayatSiswaPage() {
             setProfil(null)
             setRiwayat([])
             setIsLoading(false)
-            const url = new URL(window.location.href)
-            url.searchParams.delete('siswaId')
-            window.history.replaceState({}, '', url.toString())
+            syncSiswaIdToUrl(null)
             toast.error('Siswa Tidak Ditemukan', {
               description: 'Siswa dengan ID tersebut tidak terdaftar di sekolah ini.',
             })
@@ -143,11 +157,6 @@ export function LaporanRiwayatSiswaPage() {
           setProfil(null)
           setRiwayat([])
           setIsLoading(false)
-          if (paramId) {
-            const url = new URL(window.location.href)
-            url.searchParams.delete('siswaId')
-            window.history.replaceState({}, '', url.toString())
-          }
         }
       } catch (err: unknown) {
         if (!isMounted) return
@@ -163,7 +172,7 @@ export function LaporanRiwayatSiswaPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [syncSiswaIdToUrl])
 
   // Filter pencarian siswa di search box (null-safe)
   const filteredStudents = useMemo(() => {
@@ -182,9 +191,7 @@ export function LaporanRiwayatSiswaPage() {
     setSelectedSiswaId(s.siswaId)
     setSearchStudentQuery(`${s.nis || '-'} - ${s.nama || 'Siswa'} (${s.kelas || '-'})`)
     setIsDropdownOpen(false)
-    const url = new URL(window.location.href)
-    url.searchParams.set('siswaId', String(s.siswaId))
-    window.history.replaceState({}, '', url.toString())
+    syncSiswaIdToUrl(s.siswaId)
   }
 
   const handleClearStudent = () => {
@@ -194,9 +201,7 @@ export function LaporanRiwayatSiswaPage() {
     setRiwayat([])
     setLaporanPerSiswa(null)
     setIsDropdownOpen(false)
-    const url = new URL(window.location.href)
-    url.searchParams.delete('siswaId')
-    window.history.replaceState({}, '', url.toString())
+    syncSiswaIdToUrl(null)
   }
 
   useEffect(() => {
@@ -253,9 +258,7 @@ export function LaporanRiwayatSiswaPage() {
             setSearchStudentQuery('')
             setProfil(null)
             setRiwayat([])
-            const url = new URL(window.location.href)
-            url.searchParams.delete('siswaId')
-            window.history.replaceState({}, '', url.toString())
+            syncSiswaIdToUrl(null)
             toast.error('Siswa Tidak Ditemukan', {
               description: 'Siswa tidak ditemukan atau bukan milik sekolah ini.',
             })
@@ -274,7 +277,7 @@ export function LaporanRiwayatSiswaPage() {
     return () => {
       isMounted = false
     }
-  }, [selectedSiswaId, siswaList])
+  }, [selectedSiswaId, siswaList, syncSiswaIdToUrl])
 
   // Filter riwayat
   const filteredRiwayat = useMemo(() => {

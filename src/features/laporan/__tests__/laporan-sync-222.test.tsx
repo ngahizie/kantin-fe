@@ -26,6 +26,8 @@ vi.mock('@/components/layout/main', () => ({
   Main: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
 
+let mockSearch: { siswaId?: number } = {}
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
@@ -33,11 +35,13 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => vi.fn(),
+  useSearch: () => mockSearch,
 }))
 
 describe('Issue #222 — Sinkronisasi Ekspor & Daftar Laporan BE <-> FE', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    mockSearch = {}
     useRoleStore.setState({ currentRole: 'bendahara' })
   })
 
@@ -190,7 +194,7 @@ describe('Issue #222 — Sinkronisasi Ekspor & Daftar Laporan BE <-> FE', () => 
 
   it('LaporanRiwayatSiswaPage memuat ringkasan /api/laporan/per-siswa dan menyembunyikan HPP untuk admin', async () => {
     useRoleStore.setState({ currentRole: 'admin' })
-    window.history.replaceState({}, '', '/laporan/riwayat-siswa?siswaId=101')
+    mockSearch = { siswaId: 101 }
 
     vi.spyOn(laporanApi, 'getSiswaSaldoList').mockResolvedValue([
       {
@@ -244,8 +248,6 @@ describe('Issue #222 — Sinkronisasi Ekspor & Daftar Laporan BE <-> FE', () => 
     await expect.element(screen.getByText(/Belanja Sukses \(3x\)/i)).toBeInTheDocument()
     await expect.element(screen.getByText(/Total Modal \(HPP\)/i)).not.toBeInTheDocument()
     expect(perSiswaSpy).toHaveBeenCalledWith(101)
-
-    window.history.replaceState({}, '', '/laporan/riwayat-siswa')
   })
 
   it('SetoranKasPage memanggil /api/laporan/setoran-tu dan mengekspor SETORAN_TU via server untuk bendahara', async () => {
