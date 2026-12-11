@@ -34,6 +34,7 @@ import { getErrorMessage } from '@/lib/validation-error'
 import { siswaAdminApi } from './api/siswa-admin-api'
 import {
   siswaFormSchema,
+  type SimpanSiswaAdminPayload,
   type SiswaFormValues,
   type SiswaManajemenItem,
 } from './types'
@@ -129,7 +130,12 @@ export function SiswaFormModal({
   }
 
   const onSubmit = async (values: SiswaFormValues) => {
-    const payload = {
+    const waliDikosongkan =
+      Boolean(selectedSiswa?.namaOrangTua || selectedSiswa?.teleponOrangTua) &&
+      !values.namaOrangTua?.trim() &&
+      !values.teleponOrangTua?.trim()
+
+    const payload: SimpanSiswaAdminPayload = {
       nis: values.nis.trim(),
       nisn: values.nisn?.trim() || undefined,
       nama: values.nama.trim(),
@@ -137,9 +143,13 @@ export function SiswaFormModal({
       fotoUrl: values.fotoUrl?.trim() || undefined,
       rfidUid: values.rfidUid?.trim() ? values.rfidUid.trim().toUpperCase() : undefined,
       nomorKartu: values.nomorKartu?.trim() || undefined,
-      namaOrangTua: values.namaOrangTua?.trim() || undefined,
-      teleponOrangTua: values.teleponOrangTua?.trim() || undefined,
-      hubunganOrangTua: values.hubunganOrangTua || undefined,
+      ...(waliDikosongkan
+        ? { hapusWali: true }
+        : {
+            namaOrangTua: values.namaOrangTua?.trim() || undefined,
+            teleponOrangTua: values.teleponOrangTua?.trim() || undefined,
+            hubunganOrangTua: values.hubunganOrangTua || undefined,
+          }),
     }
 
     try {

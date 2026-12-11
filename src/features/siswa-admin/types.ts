@@ -28,6 +28,7 @@ export interface SimpanSiswaAdminPayload {
   namaOrangTua?: string
   teleponOrangTua?: string
   hubunganOrangTua?: string
+  hapusWali?: boolean
 }
 
 export interface PasangKartuPayload {
