@@ -30,7 +30,7 @@ import {
   DashboardChartTooltip,
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
-import apiClient from '@/lib/api-client'
+import { tuApi } from '@/features/tu/api/tu-api'
 import { formatTableEnumLabel, formatTimeWithZone } from '@/lib/formatters'
 import {
   DASHBOARD_SINGLE_BAR_COLOR,
@@ -83,14 +83,7 @@ export const TuDashboard: React.FC = () => {
         const [saldoRes, trxRes, setoranRes] = await Promise.allSettled([
           typeof laporanApi?.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
-          apiClient?.get
-            ? apiClient
-                .get('/api/saldo/setoran-tu/rekap', {
-                  silent: true,
-                  skipToast: true,
-                })
-                .catch(() => null)
-            : Promise.resolve(null),
+          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }).catch(() => null),
         ])
 
         if (!isMounted) return

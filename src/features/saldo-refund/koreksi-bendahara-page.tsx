@@ -14,7 +14,8 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
+import { saldoRefundApi } from './api/saldo-refund-api'
 import { useRoleStore } from '@/stores/use-role-store'
 import { TableToolbar } from '@/components/data-table'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -104,13 +105,10 @@ export function KoreksiBendaharaPage() {
 
   const executeFetch = useCallback(async () => {
     const [resSiswa, resKoreksi, resTx] = await Promise.allSettled([
-      apiClient.get('/api/siswa', { params: { batas: 100 } }),
-      apiClient.get('/api/saldo/koreksi', { params: { ukuran: 100 } }),
+      siswaApi.getList({ batas: 100 }),
+      saldoRefundApi.getKoreksiList({ ukuran: 100 }),
       canAccessSesiTutup
-        ? apiClient.get('/api/kasir/transaksi/sesi-tutup', {
-            params: { ukuran: 100 },
-            silent: true,
-          } as unknown as Record<string, unknown>)
+        ? saldoRefundApi.getSesiTutupTransaksiList({ ukuran: 100 })
         : Promise.resolve({ data: { data: { items: [] } } }),
     ])
 

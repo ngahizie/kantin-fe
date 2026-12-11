@@ -24,7 +24,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { toast } from 'sonner'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
+import { kontrolSiswaApi } from './api/kontrol-siswa-api'
 import { TableToolbar } from '@/components/data-table'
 import { formatRupiah, getInitials } from '@/lib/formatters'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -81,11 +82,9 @@ export function KontrolSiswaPage() {
     const loadStudentsAndKontrol = async () => {
       setIsLoading(true)
       try {
-        const siswaRes = await apiClient.get('/api/siswa', {
-          params: {
-            q: searchQuery.trim() || undefined,
-            batas: 50,
-          },
+        const siswaRes = await siswaApi.getList({
+          q: searchQuery.trim() || undefined,
+          batas: 50,
         })
         const rawList = Array.isArray(siswaRes.data?.data)
           ? (siswaRes.data.data as RawInfoSiswaItem[])
@@ -126,9 +125,7 @@ export function KontrolSiswaPage() {
 
         if (validIds.length > 0) {
           try {
-            const bulkRes = await apiClient.get('/api/kontrol-kartu/bulk', {
-              params: { siswaIds: validIds.join(',') },
-            })
+            const bulkRes = await kontrolSiswaApi.getBulk(validIds)
             const bulkItems = Array.isArray(bulkRes.data?.data)
               ? (bulkRes.data.data as RawKontrolBulkItem[])
               : []

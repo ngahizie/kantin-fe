@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import apiClient from '@/lib/api-client'
+import { tuApi } from './api/tu-api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -143,15 +143,11 @@ export function SetoranKasPage() {
                   if (status === 401 || status === 403) {
                     throw laporanErr
                   }
-                  const fallback = await apiClient.get('/api/saldo/setoran-tu/rekap', {
-                    params: dateFilterParams,
-                  })
+                  const fallback = await tuApi.getRekapSetoran(dateFilterParams)
                   return fallback.data?.data
                 })
             : (
-                await apiClient.get('/api/saldo/setoran-tu/rekap', {
-                  params: dateFilterParams,
-                })
+                await tuApi.getRekapSetoran(dateFilterParams)
               ).data?.data
           if (Array.isArray(rawItems)) {
             items = rawItems.map((item: RawRekapTu) =>

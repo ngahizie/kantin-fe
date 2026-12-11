@@ -32,7 +32,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import apiClient from '@/lib/api-client'
+import { saldoRefundApi } from './api/saldo-refund-api'
 import { formatRupiah, formatDateIso } from '@/lib/formatters'
 import type { SiswaNonaktif } from '@/types/kantin'
 import type { RefundSlipData } from './types'
@@ -151,12 +151,7 @@ function RefundOrangTuaFormContent({
 
     setIsUploading(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const uploadRes = await apiClient.post('/api/storage/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      const uploadRes = await saldoRefundApi.uploadBuktiRefund(file)
 
       const uploadedUrl = uploadRes.data?.data?.url || uploadRes.data?.url
       if (!uploadedUrl) {
@@ -220,7 +215,7 @@ function RefundOrangTuaFormContent({
     }
 
     try {
-      await apiClient.post('/api/saldo/refund', payload)
+      await saldoRefundApi.submitRefund(payload)
 
       const currentUser = useAuthStore.getState().auth.user
       const petugasNama = currentUser?.nama || 'Petugas TU / Bendahara'

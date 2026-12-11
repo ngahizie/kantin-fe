@@ -9,7 +9,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
+import { saldoRefundApi } from './api/saldo-refund-api'
 import { formatRupiah } from '@/lib/formatters'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -172,8 +173,8 @@ function KoreksiMutasiFormContent({
       if (initialTransaction) {
         // Pembalik transaksi kasir sesi tertutup (PRD §6.3, §9.2, issue #212)
         // Panggil endpoint resmi transaksi koreksi agar stok dipulihkan dan status transaksi VOID ditegakkan di backend
-        const res = await apiClient.post(
-          `/api/kasir/transaksi/${initialTransaction.id}/koreksi`,
+        const res = await saldoRefundApi.koreksiTransaksiKasir(
+          initialTransaction.id,
           {
             alasan: alasan.trim(),
             kodeStruk: String(initialTransaction.id),
@@ -258,7 +259,7 @@ function KoreksiMutasiFormContent({
           jenisKoreksi,
         }
 
-        const res = await apiClient.post('/api/saldo/koreksi', payload)
+        const res = await saldoRefundApi.createKoreksiSaldo(payload)
 
         const fallbackId = `KOR-${referensiId.trim()}`
         const rawData =
@@ -680,7 +681,7 @@ export function KoreksiMutasiModal({
     let isMounted = true
     const loadStudents = async () => {
       try {
-        const res = await apiClient.get('/api/siswa', { params: { batas: 50 } })
+        const res = await siswaApi.getList({ batas: 50 })
         if (isMounted && Array.isArray(res.data?.data)) {
           const mapped: KartuSiswaMock[] = (
             res.data.data as Record<string, unknown>[]

@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Loader2, LogIn, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthStore, type AuthUser } from '@/stores/auth-store'
-import apiClient from '@/lib/api-client'
+import { authApi, type LoginPayload } from '@/features/auth/api/auth-api'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 import { resolveUserRole } from '@/lib/role-utils'
-import { ROLE_CONFIGS, getRoleHomePath, type UserRole } from '@/stores/use-role-store'
+import { ROLE_CONFIGS, getRoleHomePath } from '@/stores/use-role-store'
 
 export const LOGIN_LOCKOUT_DEADLINE_KEY = 'kantin_login_lockout_until'
 const LOGIN_LOCKOUT_CHANNEL = 'kantin_login_lockout_channel'
@@ -164,21 +164,6 @@ interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
 }
 
-interface LoginResponseData {
-  token: string
-  user: {
-    id: number | string
-    nama: string
-    email: string
-    currentRole?: UserRole
-    roles: string[]
-    sekolah?: {
-      id: number
-      nama: string
-    }
-  }
-}
-
 export function UserAuthForm({
   className,
   redirectTo,
@@ -303,7 +288,7 @@ export function UserAuthForm({
       auth.reset()
 
       const defaultSekolahId = Number(import.meta.env.VITE_DEFAULT_SEKOLAH_ID) || 10
-      const loginPayload: Record<string, unknown> = {
+      const loginPayload: LoginPayload = {
         email: data.email,
         username: data.email,
         password: data.password,
@@ -312,14 +297,7 @@ export function UserAuthForm({
         loginPayload.sekolah_id = defaultSekolahId
       }
 
-      const response = await apiClient.post<{
-        code: number
-        status: string
-        message: string
-        data: LoginResponseData
-      }>('/api/v1/auth/login', loginPayload)
-
-      const resData = response.data?.data
+      const resData = await authApi.login(loginPayload)
       if (!resData || !resData.token) {
         throw new Error('Respon login tidak memuat token otentikasi')
       }
