@@ -195,4 +195,63 @@ describe('SiswaAdminPage & RBAC /siswa', () => {
     expect(statusSpy).toHaveBeenCalledWith(101, false)
     await expect.element(screen.getByText('Nonaktif', { exact: true })).toBeInTheDocument()
   })
+
+  it('edit identitas tanpa menyentuh field wali tidak mengirim hapusWali (Issue #314)', async () => {
+    vi.spyOn(siswaAdminApi, 'list').mockResolvedValue(INITIAL_STUDENTS)
+    const updateSpy = vi.spyOn(siswaAdminApi, 'update').mockResolvedValue({
+      ...INITIAL_STUDENTS[0],
+      nama: 'Budi Santoso Baru',
+    })
+
+    const screen = await render(<SiswaAdminPage />)
+    await expect.element(screen.getByText('Budi Santoso')).toBeInTheDocument()
+
+    await screen.getByRole('button', { name: /^Edit$/i }).click()
+    await expect.element(screen.getByText('Edit Data Siswa Sementara')).toBeInTheDocument()
+
+    await screen.getByPlaceholder('Nama lengkap siswa').fill('Budi Santoso Baru')
+    await screen.getByRole('button', { name: /Simpan Perubahan/i }).click()
+
+    expect(updateSpy).toHaveBeenCalledTimes(1)
+    const sentPayload = updateSpy.mock.calls[0]?.[1]
+    expect(sentPayload).toMatchObject({
+      nama: 'Budi Santoso Baru',
+      namaOrangTua: 'Bambang Santoso',
+      teleponOrangTua: '081290011001',
+    })
+    expect(sentPayload).not.toHaveProperty('hapusWali')
+  })
+
+  it('mengosongkan nama dan telepon wali mengirim hapusWali: true tanpa field ortu lain (Issue #314)', async () => {
+    vi.spyOn(siswaAdminApi, 'list').mockResolvedValue(INITIAL_STUDENTS)
+    const updateSpy = vi.spyOn(siswaAdminApi, 'update').mockResolvedValue({
+      ...INITIAL_STUDENTS[0],
+      namaOrangTua: null,
+      teleponOrangTua: null,
+      hubunganOrangTua: null,
+    })
+
+    const screen = await render(<SiswaAdminPage />)
+    await expect.element(screen.getByText('Budi Santoso')).toBeInTheDocument()
+
+    await screen.getByRole('button', { name: /^Edit$/i }).click()
+    await expect.element(screen.getByText('Edit Data Siswa Sementara')).toBeInTheDocument()
+
+    await screen.getByPlaceholder('Mis. Ahmad Santoso').clear()
+    await screen.getByPlaceholder('0812xxxxxxxx').clear()
+    await screen.getByRole('combobox').click()
+    await screen.getByRole('option', { name: /- Tidak ditentukan -/i }).click()
+    await screen.getByRole('button', { name: /Simpan Perubahan/i }).click()
+
+    expect(updateSpy).toHaveBeenCalledTimes(1)
+    const sentPayload = updateSpy.mock.calls[0]?.[1]
+    expect(sentPayload).toMatchObject({
+      nis: '2026001',
+      nama: 'Budi Santoso',
+      hapusWali: true,
+    })
+    expect(sentPayload).not.toHaveProperty('namaOrangTua')
+    expect(sentPayload).not.toHaveProperty('teleponOrangTua')
+    expect(sentPayload).not.toHaveProperty('hubunganOrangTua')
+  })
 })
