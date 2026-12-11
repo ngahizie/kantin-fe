@@ -7,7 +7,7 @@ import {
   AlertTriangle,
   Loader2,
 } from 'lucide-react'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
 import { useRfidScanner } from '@/hooks/use-rfid-scanner'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -72,9 +72,7 @@ export function StudentSearchCard({
       // 2. Jika belum ditemukan di cache lokal, panggil API pencarian terpusat (hindari N+1 loop)
       if (!found) {
         try {
-          const res = await apiClient.get('/api/siswa', {
-            params: { q: targetUid, batas: 5 },
-          })
+          const res = await siswaApi.getList({ q: targetUid, batas: 5 })
           const list = res.data?.data
           if (Array.isArray(list) && list.length > 0) {
             const matched = list.find(

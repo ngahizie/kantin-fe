@@ -25,7 +25,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
+import { saldoRefundApi } from './api/saldo-refund-api'
 import { useAuthStore } from '@/stores/auth-store'
 import { TableToolbar } from '@/components/data-table'
 import { formatRupiah, formatTableEnumLabel, formatDateIso } from '@/lib/formatters'
@@ -56,15 +57,11 @@ export function RefundSiswaKeluarPage() {
     const loadInitialData = async () => {
       try {
         const [kandidatRes, siswaRes] = await Promise.allSettled([
-          apiClient.get('/api/saldo/refund/kandidat', {
-            params: { hanyaTidakAktif: true },
-          }),
-          apiClient.get('/api/siswa', {
-            params: {
-              q: searchQuery.trim() || undefined,
-              batas: 50,
-              hanyaTidakAktif: true,
-            },
+          saldoRefundApi.getRefundKandidat({ hanyaTidakAktif: true }),
+          siswaApi.getList({
+            q: searchQuery.trim() || undefined,
+            batas: 50,
+            hanyaTidakAktif: true,
           }),
         ])
         if (!isMounted) return

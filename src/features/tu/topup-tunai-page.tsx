@@ -10,7 +10,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import apiClient from '@/lib/api-client'
+import { siswaApi } from '@/lib/siswa-api'
+import { tuApi } from './api/tu-api'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,7 +31,7 @@ import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
 import type { PengaturanKantin } from '@/features/pengaturan/types'
 import { PrintSlipModal, type TopupSlipData } from './print-slip-modal'
 import { StudentSearchCard } from './student-search-card'
-import { mapInfoSiswaToKartuSiswa, type HasilMutasiSaldo } from './types'
+import { mapInfoSiswaToKartuSiswa } from './types'
 import { useAuthStore } from '@/stores/auth-store'
 import {
   applyStoredSaldoOverrides,
@@ -83,7 +84,7 @@ export function TopupTunaiPage() {
       setIsLoadingStudents(true)
       let currentList: KartuSiswaMock[] = []
       try {
-        const res = await apiClient.get('/api/siswa', { params: { batas: 50 } })
+        const res = await siswaApi.getList({ batas: 50 })
         if (
           isMounted &&
           res.data?.data &&
@@ -114,16 +115,8 @@ export function TopupTunaiPage() {
             const updated = { ...student }
             try {
               const [saldoRes, rfidRes] = await Promise.all([
-                apiClient
-                  .get('/api/saldo', {
-                    params: {
-                      siswaId: student.siswa_id,
-                    },
-                  })
-                  .catch(() => null),
-                apiClient
-                  .get(`/api/siswa/${student.siswa_id}/rfid`)
-                  .catch(() => null),
+                siswaApi.getSaldo(student.siswa_id).catch(() => null),
+                siswaApi.getRfid(student.siswa_id).catch(() => null),
               ])
 
               const liveSaldo = saldoRes?.data?.data?.saldo
@@ -223,7 +216,7 @@ export function TopupTunaiPage() {
       const safePenyetor = sanitizePenyetorName(namaPenyetor)
       if (!safePenyetor || nominalNum < minTopup) return
 
-      const response = await apiClient.post<{ data: HasilMutasiSaldo }>('/api/saldo/topup', {
+      const response = await tuApi.topupSaldo({
         subjekTipe: 'SISWA',
         siswaId: currentStudent.siswa_id,
         nominal: nominalNum,

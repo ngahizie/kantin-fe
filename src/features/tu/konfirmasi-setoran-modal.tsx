@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
-import apiClient from '@/lib/api-client'
+import { tuApi } from './api/tu-api'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -120,7 +120,7 @@ function KonfirmasiSetoranFormContent({
         catatan: cleanCatatan || undefined,
       }
 
-      const res = await apiClient.post('/api/saldo/setoran-tu', payload)
+      const res = await tuApi.konfirmasiSetoran(payload)
 
       const beData = (res.data?.data || {}) as {
         referensiId?: string

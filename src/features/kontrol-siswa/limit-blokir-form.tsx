@@ -26,7 +26,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { toast } from 'sonner'
-import apiClient from '@/lib/api-client'
+import { katalogApi } from '@/features/katalog/api/katalog-api'
+import { kontrolSiswaApi } from './api/kontrol-siswa-api'
 import { formatRupiah } from '@/lib/formatters'
 import {
   type KartuSiswaMock,
@@ -99,9 +100,7 @@ function LimitBlokirFormContent({
     const fetchLiveStatus = async () => {
       setIsLoadingStatus(true)
       try {
-        const res = await apiClient.get(
-          `/api/kontrol-kartu/${student.siswa_id}`
-        )
+        const res = await kontrolSiswaApi.getBySiswaId(student.siswa_id)
         if (isMounted && res.data?.data) {
           const kontrol = res.data.data
           const hasLimit = Boolean(
@@ -223,7 +222,7 @@ function LimitBlokirFormContent({
         tasks.push({
           label: cardBlocked ? 'Pemblokiran kartu RFID' : 'Buka blokir kartu RFID',
           execute: () =>
-            apiClient.post('/api/kontrol-kartu/blokir', {
+            kontrolSiswaApi.setBlokirKartu({
               subjekTipe: 'SISWA',
               siswaId: student.siswa_id,
               diblokir: cardBlocked,
@@ -237,7 +236,7 @@ function LimitBlokirFormContent({
           ? `Set limit harian ${formatRupiah(nominalLimitNum)}`
           : 'Hapus limit harian',
         execute: () =>
-          apiClient.put('/api/kontrol-kartu/limit-harian', {
+          kontrolSiswaApi.setLimitHarian({
             subjekTipe: 'SISWA',
             siswaId: student.siswa_id,
             nominal: limitEnabled ? nominalLimitNum : null,
@@ -249,7 +248,7 @@ function LimitBlokirFormContent({
         tasks.push({
           label: `Blokir menu "${itemObj?.nama || `ID ${id}`}"`,
           execute: () =>
-            apiClient.post('/api/kontrol-kartu/blokir-item', {
+            kontrolSiswaApi.setBlokirItem({
               subjekTipe: 'SISWA',
               siswaId: student.siswa_id,
               menuId: id,
@@ -263,7 +262,7 @@ function LimitBlokirFormContent({
         tasks.push({
           label: `Buka blokir menu "${itemObj?.nama || `ID ${id}`}"`,
           execute: () =>
-            apiClient.post('/api/kontrol-kartu/blokir-item', {
+            kontrolSiswaApi.setBlokirItem({
               subjekTipe: 'SISWA',
               siswaId: student.siswa_id,
               menuId: id,
@@ -277,7 +276,7 @@ function LimitBlokirFormContent({
         tasks.push({
           label: `Blokir kategori "${catObj?.nama || `ID ${id}`}"`,
           execute: () =>
-            apiClient.post('/api/kontrol-kartu/blokir-item', {
+            kontrolSiswaApi.setBlokirItem({
               subjekTipe: 'SISWA',
               siswaId: student.siswa_id,
               kategoriId: id,
@@ -291,7 +290,7 @@ function LimitBlokirFormContent({
         tasks.push({
           label: `Buka blokir kategori "${catObj?.nama || `ID ${id}`}"`,
           execute: () =>
-            apiClient.post('/api/kontrol-kartu/blokir-item', {
+            kontrolSiswaApi.setBlokirItem({
               subjekTipe: 'SISWA',
               siswaId: student.siswa_id,
               kategoriId: id,
@@ -846,38 +845,37 @@ export function LimitBlokirForm({
     let isMounted = true
     const loadCatalog = async () => {
       try {
-        const [catRes, menuRes] = await Promise.all([
-          apiClient.get('/api/katalog/kategori').catch(() => null),
-          apiClient.get('/api/katalog/menu').catch(() => null),
+        const [rawCategories, loadedMenus] = await Promise.all([
+          katalogApi.getKategoriList().catch(() => []),
+          katalogApi.getMenuList().catch(() => []),
         ])
         if (isMounted) {
-          const loadedCategories: KategoriMock[] =
-            catRes?.data?.data && Array.isArray(catRes.data.data)
-              ? catRes.data.data
-              : []
+          const loadedCategories: KategoriMock[] = rawCategories.map((c) => ({
+            id: c.id,
+            nama: c.nama,
+            is_active: c.aktif !== false,
+            jumlah_item: 0,
+          }))
           setCategories(loadedCategories)
 
-          if (menuRes?.data?.data && Array.isArray(menuRes.data.data)) {
-            const rawMenus = menuRes.data.data as Record<string, unknown>[]
-            const normalizedMenus: MenuItemMock[] = rawMenus.map((m) => {
-              const catId = Number(m.kategoriId ?? m.kategori_id ?? 1)
-              const catMatch = loadedCategories.find((c) => c.id === catId)
-              return {
-                id: Number(m.id),
-                nama: String(m.nama || ''),
-                kategori_id: catId,
-                kategori_nama: String(m.kategori_nama || catMatch?.nama || 'Umum'),
-                harga_jual: Number(m.hargaJual ?? m.harga_jual ?? 0),
-                stok: Number(m.stokBerjalan ?? m.stok ?? 0),
-                stok_minimum: Number(m.stokMinimum ?? m.stok_minimum ?? 0),
-                satuan: String(m.satuan || 'PCS'),
-                foto_url: (m.fotoUrl as string) || (m.foto_url as string) || undefined,
-                is_active: m.aktif !== false && m.is_active !== false,
-                hpp: Number(m.hpp ?? 0),
-              }
-            })
-            setMenuList(normalizedMenus)
-          }
+          const normalizedMenus: MenuItemMock[] = loadedMenus.map((m) => {
+            const catId = m.kategoriId ?? 1
+            const catMatch = loadedCategories.find((c) => c.id === catId)
+            return {
+              id: m.id,
+              nama: m.nama,
+              kategori_id: catId,
+              kategori_nama: catMatch?.nama || 'Umum',
+              harga_jual: m.hargaJual,
+              stok: m.stokBerjalan,
+              stok_minimum: m.stokMinimum,
+              satuan: m.satuan || 'PCS',
+              foto_url: m.fotoUrl || undefined,
+              is_active: m.aktif,
+              hpp: 0,
+            }
+          })
+          setMenuList(normalizedMenus)
         }
       } catch {
         if (isMounted) {

@@ -30,7 +30,8 @@ import {
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
-import apiClient from '@/lib/api-client'
+import { kontrolSiswaApi } from '@/features/kontrol-siswa/api/kontrol-siswa-api'
+import { siswaApi } from '@/lib/siswa-api'
 import { formatTimeWithZone } from '@/lib/formatters'
 import {
   CATEGORY_COLORS,
@@ -83,15 +84,7 @@ export const AdminDashboard: React.FC = () => {
           typeof pengaturanApi?.getTitikKasirList === 'function' ? pengaturanApi.getTitikKasirList() : Promise.resolve([]),
           typeof laporanApi?.getPenjualan === 'function' ? laporanApi.getPenjualan() : Promise.resolve(null),
           typeof laporanApi?.getPembatalan === 'function' ? laporanApi.getPembatalan() : Promise.resolve([]),
-          apiClient?.get
-            ? apiClient
-                .get('/api/siswa', {
-                  params: { batas: 100 },
-                  silent: true,
-                  skipToast: true,
-                })
-                .catch(() => null)
-            : Promise.resolve(null),
+          siswaApi.getList({ batas: 100 }, { silent: true, skipToast: true }).catch(() => null),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
         ])
 
@@ -117,8 +110,7 @@ export const AdminDashboard: React.FC = () => {
             const ids = siswaData.map((s: Record<string, unknown>) => s.siswaId || s.siswa_id).filter(Boolean)
             if (ids.length > 0) {
               try {
-                const bulkRes = await apiClient.get('/api/kontrol-kartu/bulk', {
-                  params: { siswaIds: ids.join(',') },
+                const bulkRes = await kontrolSiswaApi.getBulk(ids as (number | string)[], {
                   silent: true,
                   skipToast: true,
                 })

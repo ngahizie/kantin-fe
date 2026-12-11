@@ -31,7 +31,7 @@ import {
   DashboardChartTooltip,
 } from './dashboard-bar-chart'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
-import apiClient from '@/lib/api-client'
+import { tuApi } from '@/features/tu/api/tu-api'
 import { formatTableEnumLabel, formatTimeWithZone } from '@/lib/formatters'
 import {
   CATEGORY_COLORS,
@@ -84,14 +84,7 @@ export const BendaharaDashboard: React.FC = () => {
           typeof laporanApi.getRekonsiliasi === 'function' ? laporanApi.getRekonsiliasi(undefined, { silent: true }) : Promise.resolve(null),
           typeof laporanApi.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 25 }) : Promise.resolve([]),
-          apiClient?.get
-            ? apiClient
-                .get('/api/saldo/setoran-tu/rekap', {
-                  silent: true,
-                  skipToast: true,
-                })
-                .catch(() => null)
-            : Promise.resolve(null),
+          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }).catch(() => null),
         ])
 
         if (!isMounted) return
