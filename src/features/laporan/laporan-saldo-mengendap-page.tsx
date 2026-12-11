@@ -499,7 +499,7 @@ export function LaporanSaldoMengendapPage() {
                     {filteredSiswa.length > 0 && (
                       <TableFooter className="bg-muted/50 font-bold border-t border-border">
                         <TableRow>
-                          <TableCell colSpan={4} className="text-right text-xs uppercase tracking-wider text-muted-foreground">
+                          <TableCell colSpan={3} className="text-right text-xs uppercase tracking-wider text-muted-foreground">
                             Subtotal Saldo (Baris Ditampilkan):
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs tabular-nums text-emerald-600 dark:text-emerald-400">
