@@ -129,6 +129,15 @@ export function SiswaFormModal({
   }
 
   const onSubmit = async (values: SiswaFormValues) => {
+    // Server tidak lagi menghapus wali hanya karena field ortu tidak dikirim
+    // (#520). Penghapusan harus eksplisit: kirim hapusWali hanya bila siswa
+    // sebelumnya punya wali dan admin mengosongkan nama + telepon wali.
+    // Hubungan ikut diabaikan karena tidak bermakna tanpa nama wali.
+    const waliDikosongkan =
+      Boolean(selectedSiswa?.namaOrangTua) &&
+      !values.namaOrangTua?.trim() &&
+      !values.teleponOrangTua?.trim()
+
     const payload = {
       nis: values.nis.trim(),
       nisn: values.nisn?.trim() || undefined,
@@ -137,9 +146,10 @@ export function SiswaFormModal({
       fotoUrl: values.fotoUrl?.trim() || undefined,
       rfidUid: values.rfidUid?.trim() ? values.rfidUid.trim().toUpperCase() : undefined,
       nomorKartu: values.nomorKartu?.trim() || undefined,
-      namaOrangTua: values.namaOrangTua?.trim() || undefined,
-      teleponOrangTua: values.teleponOrangTua?.trim() || undefined,
-      hubunganOrangTua: values.hubunganOrangTua || undefined,
+      namaOrangTua: waliDikosongkan ? undefined : values.namaOrangTua?.trim() || undefined,
+      teleponOrangTua: waliDikosongkan ? undefined : values.teleponOrangTua?.trim() || undefined,
+      hubunganOrangTua: waliDikosongkan ? undefined : values.hubunganOrangTua || undefined,
+      hapusWali: waliDikosongkan ? true : undefined,
     }
 
     try {

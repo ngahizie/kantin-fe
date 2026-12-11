@@ -156,6 +156,59 @@ describe('SiswaAdminPage & RBAC /siswa', () => {
     await expect.element(screen.getByText('Siti Aminah')).toBeInTheDocument()
   })
 
+  it('edit identitas tanpa menyentuh wali tidak mengirim hapusWali (#520)', async () => {
+    vi.spyOn(siswaAdminApi, 'list').mockResolvedValue(INITIAL_STUDENTS)
+    const updateSpy = vi.spyOn(siswaAdminApi, 'update').mockResolvedValue({
+      ...INITIAL_STUDENTS[0],
+      nama: 'Budi Santoso Jaya',
+    })
+
+    const screen = await render(<SiswaAdminPage />)
+    await expect.element(screen.getByText('Budi Santoso')).toBeInTheDocument()
+
+    await screen.getByRole('button', { name: /^Edit$/i }).click()
+    await expect.element(screen.getByText('Edit Data Siswa Sementara')).toBeInTheDocument()
+
+    await screen.getByPlaceholder('Nama lengkap siswa').fill('Budi Santoso Jaya')
+    await screen.getByRole('button', { name: /Simpan (Siswa|Perubahan)/i }).click()
+
+    expect(updateSpy).toHaveBeenCalledTimes(1)
+    const payload = updateSpy.mock.calls[0]?.[1]
+    expect(payload?.hapusWali).toBeUndefined()
+    expect(payload?.namaOrangTua).toBe('Bambang Santoso')
+    await expect.element(screen.getByText('Budi Santoso Jaya')).toBeInTheDocument()
+  })
+
+  it('mengosongkan nama + telepon wali mengirim hapusWali eksplisit (#520)', async () => {
+    vi.spyOn(siswaAdminApi, 'list').mockResolvedValue(INITIAL_STUDENTS)
+    const updateSpy = vi.spyOn(siswaAdminApi, 'update').mockResolvedValue({
+      ...INITIAL_STUDENTS[0],
+      namaOrangTua: null,
+      teleponOrangTua: null,
+      hubunganOrangTua: null,
+    })
+
+    const screen = await render(<SiswaAdminPage />)
+    await expect.element(screen.getByText('Budi Santoso')).toBeInTheDocument()
+
+    await screen.getByRole('button', { name: /^Edit$/i }).click()
+    await expect.element(screen.getByText('Edit Data Siswa Sementara')).toBeInTheDocument()
+
+    await screen.getByPlaceholder('Mis. Ahmad Santoso').fill('')
+    await screen.getByPlaceholder('0812xxxxxxxx').fill('')
+    // Hubungan juga harus dikosongkan karena skema menolak hubungan tanpa nama wali.
+    await screen.getByRole('combobox').click()
+    await screen.getByRole('option', { name: '- Tidak ditentukan -' }).click()
+    await screen.getByRole('button', { name: /Simpan (Siswa|Perubahan)/i }).click()
+
+    expect(updateSpy).toHaveBeenCalledTimes(1)
+    const payload = updateSpy.mock.calls[0]?.[1]
+    expect(payload?.hapusWali).toBe(true)
+    expect(payload?.namaOrangTua).toBeUndefined()
+    expect(payload?.teleponOrangTua).toBeUndefined()
+    expect(payload?.hubunganOrangTua).toBeUndefined()
+  })
+
   it('mendukung ganti/lepas kartu RFID dan konfirmasi nonaktifkan siswa', async () => {
     vi.spyOn(siswaAdminApi, 'list').mockResolvedValue(INITIAL_STUDENTS)
     const aturKartuSpy = vi.spyOn(siswaAdminApi, 'aturKartu').mockResolvedValue({

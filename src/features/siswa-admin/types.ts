@@ -28,6 +28,8 @@ export interface SimpanSiswaAdminPayload {
   namaOrangTua?: string
   teleponOrangTua?: string
   hubunganOrangTua?: string
+  /** Eksplisit menghapus wali saat PUT; jangan digabung dengan field orang tua. */
+  hapusWali?: boolean
 }
 
 export interface PasangKartuPayload {
