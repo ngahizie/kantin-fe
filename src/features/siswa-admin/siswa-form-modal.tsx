@@ -34,6 +34,7 @@ import { getErrorMessage } from '@/lib/validation-error'
 import { siswaAdminApi } from './api/siswa-admin-api'
 import {
   siswaFormSchema,
+  type SimpanSiswaAdminPayload,
   type SiswaFormValues,
   type SiswaManajemenItem,
 } from './types'
