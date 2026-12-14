@@ -4,7 +4,6 @@ import { type UserRole } from '@/stores/use-role-store'
 /** Pemetaan URL laporan sidebar ke kode JenisLaporan BE (`kantin-be#466`). */
 export const REPORT_URL_TO_JENIS_LAPORAN: Record<string, readonly string[]> = {
   '/laporan/cek-selisih': ['REKONSILIASI'],
-  '/laporan/rekonsiliasi': ['REKONSILIASI'],
   '/laporan/penjualan': [
     'PENJUALAN',
     'PENJUALAN_ITEM',
