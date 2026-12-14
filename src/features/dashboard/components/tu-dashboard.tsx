@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Banknote,
   Receipt,
@@ -83,10 +84,14 @@ export const TuDashboard: React.FC = () => {
         const [saldoRes, trxRes, setoranRes] = await Promise.allSettled([
           typeof laporanApi?.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
-          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }).catch(() => null),
+          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }),
         ])
 
         if (!isMounted) return
+
+        if (saldoRes.status === 'rejected' || trxRes.status === 'rejected') {
+          toast.warning('Sebagian data dashboard TU gagal dimuat')
+        }
 
         if (saldoRes.status === 'fulfilled' && saldoRes.value) {
           setSaldoMengendap(saldoRes.value)

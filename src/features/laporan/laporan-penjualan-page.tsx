@@ -94,13 +94,23 @@ export function LaporanPenjualanPage() {
         setIsLoading(true)
         setIsForbidden(false)
         setIsKasirError(false)
+        let breakdownFailed = false
         const [resRingkasan, resItems, resKategoris, resTitik, resPetugas] = await Promise.all([
           laporanApi.getPenjualan(dateFilterParams),
           laporanApi.getPenjualanPerItem(dateFilterParams),
           laporanApi.getPenjualanPerKategori(dateFilterParams),
-          laporanApi.getPenjualanPerTitik(dateFilterParams).catch(() => []),
-          laporanApi.getPenjualanPerPetugas(dateFilterParams).catch(() => []),
+          laporanApi.getPenjualanPerTitik(dateFilterParams).catch(() => {
+            breakdownFailed = true
+            return []
+          }),
+          laporanApi.getPenjualanPerPetugas(dateFilterParams).catch(() => {
+            breakdownFailed = true
+            return []
+          }),
         ])
+        if (breakdownFailed) {
+          toast.warning('Sebagian rincian penjualan (per titik/petugas) gagal dimuat')
+        }
         let kasirFailed = false
         const resKasirs = await laporanApi.getPenjualanPerKasir(dateFilterParams).catch((err) => {
           kasirFailed = true

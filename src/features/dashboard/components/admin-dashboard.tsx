@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Store,
   ShieldCheck,
@@ -84,11 +85,20 @@ export const AdminDashboard: React.FC = () => {
           typeof pengaturanApi?.getTitikKasirList === 'function' ? pengaturanApi.getTitikKasirList() : Promise.resolve([]),
           typeof laporanApi?.getPenjualan === 'function' ? laporanApi.getPenjualan() : Promise.resolve(null),
           typeof laporanApi?.getPembatalan === 'function' ? laporanApi.getPembatalan() : Promise.resolve([]),
-          siswaApi.getList({ batas: 100 }, { silent: true, skipToast: true }).catch(() => null),
+          siswaApi.getList({ batas: 100 }, { silent: true, skipToast: true }),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
         ])
 
         if (!isMounted) return
+
+        const hasCoreFailure = [titikRes, penjualanRes, pembatalanRes, siswaRes, trxRes].some(
+          (r) => r.status === 'rejected'
+        )
+        if (hasCoreFailure) {
+          toast.warning('Sebagian data dashboard gagal dimuat', {
+            description: 'Beberapa metrik admin mungkin belum lengkap.',
+          })
+        }
 
         if (titikRes.status === 'fulfilled' && Array.isArray(titikRes.value)) {
           setTitikKasirList(titikRes.value)

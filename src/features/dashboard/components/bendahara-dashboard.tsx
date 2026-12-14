@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Banknote,
   Scale,
@@ -84,10 +85,18 @@ export const BendaharaDashboard: React.FC = () => {
           typeof laporanApi.getRekonsiliasi === 'function' ? laporanApi.getRekonsiliasi(undefined, { silent: true }) : Promise.resolve(null),
           typeof laporanApi.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 25 }) : Promise.resolve([]),
-          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }).catch(() => null),
+          tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }),
         ])
 
         if (!isMounted) return
+
+        if (
+          penjualanRes.status === 'rejected' ||
+          saldoRes.status === 'rejected' ||
+          trxRes.status === 'rejected'
+        ) {
+          toast.warning('Sebagian data dashboard bendahara gagal dimuat')
+        }
 
         if (penjualanRes.status === 'fulfilled' && penjualanRes.value) {
           setPenjualan(penjualanRes.value)

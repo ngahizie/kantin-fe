@@ -51,6 +51,7 @@ export function KartuStokPage() {
   const [selectedMenuId, setSelectedMenuId] = useState<number | undefined>(initialMenuId)
   const [menuList, setMenuList] = useState<MenuItem[]>([])
   const [riwayat, setRiwayat] = useState<RiwayatStokItem[]>([])
+  const [totalMutasiCount, setTotalMutasiCount] = useState<number>(0)
   const [isLoadingRiwayat, setIsLoadingRiwayat] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const isExportingRef = useRef(false)
@@ -90,30 +91,32 @@ export function KartuStokPage() {
         if (selectedMenuId) {
           const kartu = await laporanApi.getKartuStok(selectedMenuId, 200)
           if (!isMounted) return
-          setRiwayat(
-            kartu.mutasi.map((m) => ({
-              id: m.id,
-              menuId: kartu.menuId,
-              menuNama: kartu.namaMenu,
-              arah: (m.arah === 'MASUK' ? 'MASUK' : 'KELUAR') as 'MASUK' | 'KELUAR',
-              jenis: m.jenis as RiwayatStokItem['jenis'],
-              qty: m.qty,
-              stokSetelah: m.stokSetelah,
-              hppSnapshot: m.hppSnapshot ?? undefined,
-              hargaBeliSatuan: m.hargaBeliSatuan ?? undefined,
-              referensiId: m.referensiId || '-',
-              alasan: m.alasan ?? undefined,
-              aktorNama: m.aktorNama ?? undefined,
-              dapatDibalik: false,
-              waktu: m.waktu,
-            }))
-          )
+          const mapped = kartu.mutasi.map((m) => ({
+            id: m.id,
+            menuId: kartu.menuId,
+            menuNama: kartu.namaMenu,
+            arah: (m.arah === 'MASUK' ? 'MASUK' : 'KELUAR') as 'MASUK' | 'KELUAR',
+            jenis: m.jenis as RiwayatStokItem['jenis'],
+            qty: m.qty,
+            stokSetelah: m.stokSetelah,
+            hppSnapshot: m.hppSnapshot ?? undefined,
+            hargaBeliSatuan: m.hargaBeliSatuan ?? undefined,
+            referensiId: m.referensiId || '-',
+            alasan: m.alasan ?? undefined,
+            aktorNama: m.aktorNama ?? undefined,
+            dapatDibalik: false,
+            waktu: m.waktu,
+          }))
+          setRiwayat(mapped)
+          setTotalMutasiCount(mapped.length)
         } else {
           const riwayatRes = await stokApi.getRiwayatStok({
             ukuran: 200,
           })
           if (!isMounted) return
-          setRiwayat(riwayatRes.items || [])
+          const items = riwayatRes.items || []
+          setRiwayat(items)
+          setTotalMutasiCount(riwayatRes.total ?? items.length)
         }
       } catch (err: unknown) {
         if (!isMounted) return
@@ -365,7 +368,9 @@ export function KartuStokPage() {
               </div>
             </CardHeader>
             <CardContent className='pt-0 text-xs text-muted-foreground'>
-              Seluruh riwayat pergerakan stok
+              {totalMutasiCount > riwayat.length || riwayat.length >= 200
+                ? `Menampilkan ${formatNumber(riwayat.length)} dari ${formatNumber(totalMutasiCount)} mutasi terbaru (ekspor Excel memuat semua)`
+                : 'Seluruh riwayat pergerakan stok'}
             </CardContent>
           </Card>
 

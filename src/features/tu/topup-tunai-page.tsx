@@ -34,11 +34,6 @@ import { StudentSearchCard } from './student-search-card'
 import { mapInfoSiswaToKartuSiswa } from './types'
 import { useAuthStore } from '@/stores/auth-store'
 import {
-  applyStoredSaldoOverrides,
-  saveStoredSaldo,
-  saveTopupTransaction,
-} from './saldo-storage'
-import {
   generateTopupReferenceId,
   parseSafeTopupNominal,
   sanitizePenyetorName,
@@ -78,7 +73,13 @@ export function TopupTunaiPage() {
           setPengaturan(cfg)
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (isMounted) {
+          toast.warning('Pengaturan kantin gagal dimuat', {
+            description: 'Batas saldo dan nominal top-up sementara memakai nilai bawaan.',
+          })
+        }
+      })
 
     const loadStudents = async () => {
       setIsLoadingStudents(true)
@@ -91,10 +92,13 @@ export function TopupTunaiPage() {
           Array.isArray(res.data.data)
         ) {
           const mapped = res.data.data.map(mapInfoSiswaToKartuSiswa)
-          currentList = isMockMode()
-            ? applyStoredSaldoOverrides(mapped)
-            : mapped
-          setStudents(currentList)
+          if (isMockMode()) {
+            const { applyStoredSaldoOverrides } = await import('./saldo-storage')
+            currentList = applyStoredSaldoOverrides(mapped)
+          } else {
+            currentList = mapped
+          }
+          if (isMounted) setStudents(currentList)
         }
       } catch {
         if (isMounted) {
@@ -126,6 +130,7 @@ export function TopupTunaiPage() {
                 liveSaldo >= 0
               ) {
                 if (isMockMode()) {
+                  const { saveStoredSaldo } = await import('./saldo-storage')
                   saveStoredSaldo(student.siswa_id, liveSaldo)
                 }
                 updated.saldo = liveSaldo
@@ -246,22 +251,21 @@ export function TopupTunaiPage() {
 
       if (result) {
         if (isMockMode()) {
-          // Simpan saldo baru ke storage lokal hanya pada mode mock
+          // Simpan saldo baru & riwayat top-up ke storage lokal hanya pada mode mock
+          const { saveStoredSaldo, saveTopupTransaction } = await import('./saldo-storage')
           saveStoredSaldo(currentStudent.siswa_id, result.saldo_baru)
+          saveTopupTransaction({
+            id: result.ref_no,
+            waktu: result.waktu,
+            siswa_nama: currentStudent.nama,
+            siswa_info: `${currentStudent.kelas} (NIS: ${currentStudent.nis})`,
+            nominal: result.nominal,
+            penyetor: result.nama_penyetor,
+            referensi_id: result.ref_no,
+            tanggal: result.waktu.slice(0, 10),
+            petugas_id: petugasId,
+          })
         }
-
-        // Simpan transaksi ke riwayat top-up lokal untuk sinkronisasi rincian setoran TU
-        saveTopupTransaction({
-          id: result.ref_no,
-          waktu: result.waktu,
-          siswa_nama: currentStudent.nama,
-          siswa_info: `${currentStudent.kelas} (NIS: ${currentStudent.nis})`,
-          nominal: result.nominal,
-          penyetor: result.nama_penyetor,
-          referensi_id: result.ref_no,
-          tanggal: result.waktu.slice(0, 10),
-          petugas_id: petugasId,
-        })
 
         toast.success(
           `Isi saldo ${formatRupiah(nominalNum)} berhasil!`,
