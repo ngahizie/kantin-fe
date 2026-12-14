@@ -62,12 +62,24 @@ export function InventarisPage() {
     let isMounted = true
     const init = async () => {
       try {
+        let partialError = false
         const [invData, kategoris, menus] = await Promise.all([
           stokApi.getInventaris(false),
-          katalogApi.getKategoriList().catch(() => []),
-          katalogApi.getMenuList(undefined, false).catch(() => []),
+          katalogApi.getKategoriList().catch(() => {
+            partialError = true
+            return []
+          }),
+          katalogApi.getMenuList(undefined, false).catch(() => {
+            partialError = true
+            return []
+          }),
         ])
         if (!isMounted) return
+        if (partialError) {
+          toast.warning('Sebagian data pendukung inventaris gagal dimuat', {
+            description: 'Filter kategori atau barcode mungkin belum lengkap.',
+          })
+        }
         setInventarisList(invData)
         setKategoriList(kategoris)
         setMenuList(menus)

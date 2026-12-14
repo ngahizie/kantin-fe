@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   ShoppingCart,
   AlertTriangle,
@@ -147,11 +148,13 @@ export const PengelolaDashboard: React.FC = () => {
         }
 
         const weeklyPromises = sevenDays.map((d) =>
-          laporanApi
-            .getPenjualanPerKategori({ tanggal: d.dateStr }, { silent: true })
-            .catch(() => [])
+          laporanApi.getPenjualanPerKategori({ tanggal: d.dateStr }, { silent: true })
         )
         const weeklyResults = await Promise.allSettled(weeklyPromises)
+
+        if (weeklyResults.some((r) => r.status === 'rejected')) {
+          toast.warning('Sebagian grafik penjualan mingguan gagal dimuat')
+        }
 
         const resolvedCategories = [...categoriesFromDb]
         let extraSeq = 1

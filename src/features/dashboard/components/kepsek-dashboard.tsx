@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Banknote,
   Scale,
@@ -99,11 +100,17 @@ export const KepsekDashboard: React.FC = () => {
         // Hitung omset mingguan
         const sevenDays = getLast7Days()
         const weeklyPromises = sevenDays.map((d) =>
-          laporanApi
-            .getPenjualanPerKategori({ tanggal: d.dateStr }, { silent: true })
-            .catch(() => [])
+          laporanApi.getPenjualanPerKategori({ tanggal: d.dateStr }, { silent: true })
         )
         const weeklyResults = await Promise.allSettled(weeklyPromises)
+
+        if (
+          penjualanRes.status === 'rejected' ||
+          saldoRes.status === 'rejected' ||
+          weeklyResults.some((r) => r.status === 'rejected')
+        ) {
+          toast.warning('Sebagian data dashboard kepala sekolah gagal dimuat')
+        }
 
         const dynamicChartData: OmsetDayItem[] = sevenDays.map((day, idx) => {
           let dayTotal = 0
