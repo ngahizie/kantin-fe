@@ -409,4 +409,32 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
       await page.viewport(1280, 800)
     }
   })
+
+  it('tombol mode Stok Opname memakai token tema primary pada light dan dark mode (Issue #322)', async () => {
+    try {
+      document.documentElement.classList.remove('dark')
+      await render(
+        <MutasiStokBatchModal
+          open
+          onOpenChange={() => {}}
+          menus={sampleMenus}
+          onSuccess={() => {}}
+        />
+      )
+
+      const opnameBtn = page.getByRole('button', { name: 'Stok Opname' })
+      await userEvent.click(opnameBtn)
+      const opnameEl = opnameBtn.element() as HTMLElement
+
+      expect(opnameEl.className).not.toContain('bg-blue-600')
+      expect(opnameEl.className).toContain('bg-primary')
+
+      await expect.poll(() => window.getComputedStyle(opnameEl).backgroundColor).toBe('rgb(1, 35, 156)')
+
+      document.documentElement.classList.add('dark')
+      await expect.poll(() => window.getComputedStyle(opnameEl).backgroundColor).toBe('rgb(46, 149, 255)')
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
+  })
 })

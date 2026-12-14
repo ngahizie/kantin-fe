@@ -318,7 +318,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
                     onClick={() => handleModeChange('OPNAME')}
                     className={`h-9 rounded-md border px-2 text-xs font-medium transition-colors ${
                       mode === 'OPNAME'
-                        ? 'border-blue-600 bg-blue-600 text-white'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-background text-muted-foreground hover:bg-muted'
                     }`}
                   >

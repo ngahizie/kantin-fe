@@ -724,8 +724,8 @@ export function MenuFormModal({
                     onClick={() => setAksiStok('OPNAME')}
                     className={`h-8 px-2 text-xs rounded-md border font-medium text-center transition-all flex items-center justify-center ${
                       aksiStok === 'OPNAME'
-                        ? 'border-blue-600 bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'border-border bg-background hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 text-muted-foreground dark:hover:bg-blue-950/30 dark:hover:text-blue-300'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs font-semibold'
+                        : 'border-border bg-background text-muted-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground'
                     }`}
                   >
                     Stok Opname

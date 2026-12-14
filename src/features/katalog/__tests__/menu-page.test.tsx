@@ -7,6 +7,7 @@ import {
   KATALOG_SYNC_STORAGE_KEY,
 } from '@/lib/katalog-sync'
 import { MenuPage } from '../menu-page'
+import { MenuFormModal } from '../menu-form-modal'
 import { katalogApi } from '../api/katalog-api'
 import type { KategoriItem, MenuItem } from '../types'
 
@@ -457,6 +458,34 @@ describe('MenuPage — Stabilitas Tata Letak Saat Berganti Filter', () => {
       expect(col.left).toBeCloseTo(initialCols[index].left, 0)
       expect(col.width).toBeCloseTo(initialCols[index].width, 0)
     })
+  })
+
+  it('MenuFormModal kontrol Stok Opname mengikuti token primary pada light dan dark mode (Issue #322)', async () => {
+    try {
+      document.documentElement.classList.remove('dark')
+      await render(
+        <MenuFormModal
+          open={true}
+          onOpenChange={() => {}}
+          selectedMenu={MENU_AWAL[0]}
+          kategoriList={KATEGORI_AWAL}
+          onSuccess={() => {}}
+          initialAksiStok='OPNAME'
+        />
+      )
+
+      const opnameBtn = page.getByRole('button', { name: 'Stok Opname' })
+      const opnameEl = opnameBtn.element() as HTMLElement
+
+      expect(opnameEl.className).not.toContain('bg-blue-600')
+      expect(opnameEl.className).toContain('bg-primary')
+      await expect.poll(() => window.getComputedStyle(opnameEl).backgroundColor).toBe('rgb(1, 35, 156)')
+
+      document.documentElement.classList.add('dark')
+      await expect.poll(() => window.getComputedStyle(opnameEl).backgroundColor).toBe('rgb(46, 149, 255)')
+    } finally {
+      document.documentElement.classList.remove('dark')
+    }
   })
 })
 
