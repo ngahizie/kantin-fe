@@ -229,6 +229,13 @@ async function assertNoSidebarLabelTruncation(
       }
 
       await assertNoSidebarLabelTruncation(screen, collapsibles)
+
+      if (role === 'tu') {
+        await expect.element(screen.getByText('Riwayat per Siswa')).toBeVisible()
+      }
+      if (role === 'kepsek') {
+        await expect.element(screen.getByText('Riwayat per Siswa')).not.toBeInTheDocument()
+      }
     }
   )
 })

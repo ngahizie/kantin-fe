@@ -8,7 +8,6 @@ import { Route as LaporanCekSelisihRoute } from './laporan/cek-selisih/index'
 import { Route as LaporanKerugianStokRoute } from './laporan/kerugian-stok/index'
 import { Route as LaporanKeuntunganRoute } from './laporan/keuntungan/index'
 import { Route as LaporanPenjualanRoute } from './laporan/penjualan/index'
-import { Route as LaporanRekonsiliasiRoute } from './laporan/rekonsiliasi/index'
 import { Route as LaporanRiwayatKeseluruhanRoute } from './laporan/riwayat-keseluruhan/index'
 import { Route as LaporanRiwayatSiswaRoute } from './laporan/riwayat-siswa/index'
 import { Route as LaporanSaldoSiswaRoute } from './laporan/saldo-siswa/index'
@@ -200,13 +199,6 @@ const REPORT_ROUTES: readonly ReportRouteCase[] = [
     route: LaporanRiwayatSiswaRoute,
     allowedRoles: ['bendahara', 'tu', 'admin'],
     requiredReportCode: 'PER_SISWA',
-  },
-  {
-    path: '/laporan/rekonsiliasi',
-    route: LaporanRekonsiliasiRoute,
-    allowedRoles: ['bendahara', 'tu', 'admin', 'kepsek'],
-    requiredReportCode: 'REKONSILIASI',
-    redirectTargetWhenAuthorized: '/laporan/cek-selisih',
   },
 ]
 

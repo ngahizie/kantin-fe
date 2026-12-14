@@ -167,6 +167,11 @@ export const sidebarData: SidebarData = {
               roles: ['admin', 'bendahara', 'tu', 'kepsek'],
             },
             {
+              title: 'Riwayat per Siswa',
+              url: '/laporan/riwayat-siswa',
+              roles: ['admin', 'bendahara', 'tu'],
+            },
+            {
               title: 'Pembatalan Kasir',
               url: '/laporan/pembatalan',
               roles: ['admin', 'bendahara', 'tu'],
