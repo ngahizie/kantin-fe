@@ -92,3 +92,47 @@ export function getQuickCashNominals(total: number): number[] {
 
   return suggestions
 }
+
+export const MAX_CART_QTY = 99
+
+interface CartQtyParseResult {
+  valid: boolean
+  qty?: number
+  clampedToMax?: boolean
+  reason?: string
+}
+
+/**
+ * Validasi input jumlah item keranjang sebelum sanitasi agar tampilan & nilai tagihan selalu sinkron (Issue #317).
+ */
+export function parseCartQtyInput(
+  rawValue: string,
+  maxQty = MAX_CART_QTY
+): CartQtyParseResult {
+  const trimmed = rawValue.trim()
+  if (!/^[1-9]\d*$/.test(trimmed)) {
+    return {
+      valid: false,
+      reason: `Jumlah harus angka bulat 1–${maxQty}.`,
+    }
+  }
+
+  const parsed = Number(trimmed)
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return {
+      valid: false,
+      reason: `Jumlah harus angka bulat 1–${maxQty}.`,
+    }
+  }
+
+  if (parsed > maxQty) {
+    return {
+      valid: true,
+      qty: maxQty,
+      clampedToMax: true,
+      reason: `Maksimal ${maxQty} per item.`,
+    }
+  }
+
+  return { valid: true, qty: parsed }
+}

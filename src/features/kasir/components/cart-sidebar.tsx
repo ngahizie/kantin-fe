@@ -26,8 +26,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  MAX_CART_QTY,
   evaluateCashPayment,
   getQuickCashNominals,
+  parseCartQtyInput,
   parseCashInput,
 } from '../cash-payment'
 import type { MetodeBayarKasir } from '../types'
@@ -45,51 +47,78 @@ function CartQtyInput({
   disabled = false,
   onChangeQty,
 }: CartQtyInputProps) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const errorId = useId()
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [prevQty, setPrevQty] = useState(qty)
+
+  if (qty !== prevQty) {
+    setPrevQty(qty)
+    if (errorMsg) {
+      setErrorMsg(null)
+    }
+  }
 
   return (
-    <input
-      type='text'
-      inputMode='numeric'
-      maxLength={4}
-      disabled={disabled}
-      aria-label={`Jumlah ${menuName}`}
-      title='Ketik langsung jumlah pesanan'
-      value={draft ?? String(qty)}
-      onFocus={(e) => {
-        setDraft(String(qty))
-        e.currentTarget.select()
-      }}
-      onChange={(e) => {
-        const digits = e.target.value.replace(/\D/g, '')
-        setDraft(digits)
-        if (digits !== '') {
-          const parsed = parseInt(digits, 10)
-          if (parsed >= 1) {
-            onChangeQty(parsed)
+    <div className='relative flex flex-col items-center'>
+      <input
+        ref={inputRef}
+        type='text'
+        inputMode='numeric'
+        maxLength={2}
+        disabled={disabled}
+        aria-label={`Jumlah ${menuName}`}
+        aria-invalid={errorMsg ? 'true' : 'false'}
+        aria-describedby={errorMsg ? errorId : undefined}
+        title='Ketik langsung jumlah pesanan (1–99)'
+        value={String(qty)}
+        onFocus={(e) => {
+          e.currentTarget.select()
+        }}
+        onChange={(e) => {
+          const raw = e.target.value
+          const result = parseCartQtyInput(raw)
+          if (!result.valid || result.qty === undefined) {
+            setErrorMsg(result.reason ?? `Jumlah harus angka bulat 1–${MAX_CART_QTY}.`)
+            if (raw.trim() === '') {
+              requestAnimationFrame(() => {
+                if (document.activeElement === inputRef.current) {
+                  inputRef.current?.select()
+                }
+              })
+            }
+            return
           }
-        }
-      }}
-      onBlur={() => {
-        if (draft !== null) {
-          const parsed = parseInt(draft, 10)
-          if (Number.isFinite(parsed) && parsed >= 1) {
-            onChangeQty(parsed)
+
+          setErrorMsg(result.clampedToMax ? (result.reason ?? null) : null)
+          onChangeQty(result.qty)
+        }}
+        onBlur={() => {
+          setErrorMsg(null)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') {
+            e.preventDefault()
+            setErrorMsg(null)
+            e.currentTarget.blur()
           }
-          setDraft(null)
-        }
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          e.currentTarget.blur()
-        } else if (e.key === 'Escape') {
-          setDraft(null)
-          e.currentTarget.blur()
-        }
-      }}
-      className='h-7 w-12 rounded-md bg-transparent text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors hover:bg-muted/50 focus:bg-muted/60 focus:ring-1 focus:ring-primary/50 disabled:opacity-50'
-    />
+        }}
+        className={`h-7 w-12 rounded-md bg-transparent text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors hover:bg-muted/50 focus:bg-muted/60 focus:ring-1 disabled:opacity-50 ${
+          errorMsg
+            ? 'ring-1 ring-destructive focus:ring-destructive'
+            : 'focus:ring-primary/50'
+        }`}
+      />
+      {errorMsg && (
+        <span
+          id={errorId}
+          role='status'
+          className='pointer-events-none absolute top-full left-1/2 z-10 mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-destructive px-1.5 py-0.5 text-[10px] font-medium text-destructive-foreground shadow-sm'
+        >
+          {errorMsg}
+        </span>
+      )}
+    </div>
   )
 }
 
