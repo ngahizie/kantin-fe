@@ -26,7 +26,7 @@ import { Label } from '@/components/ui/label'
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
-import { formatRupiah } from '@/lib/formatters'
+import { formatDateIso, formatRupiah } from '@/lib/formatters'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
 import type { PengaturanKantin } from '@/features/pengaturan/types'
 import { PrintSlipModal, type TopupSlipData } from './print-slip-modal'
@@ -253,6 +253,7 @@ export function TopupTunaiPage() {
         if (isMockMode()) {
           // Simpan saldo baru & riwayat top-up ke storage lokal hanya pada mode mock
           const { saveStoredSaldo, saveTopupTransaction } = await import('./saldo-storage')
+          const resolvedWibDate = formatDateIso(result.waktu)
           saveStoredSaldo(currentStudent.siswa_id, result.saldo_baru)
           saveTopupTransaction({
             id: result.ref_no,
@@ -262,7 +263,7 @@ export function TopupTunaiPage() {
             nominal: result.nominal,
             penyetor: result.nama_penyetor,
             referensi_id: result.ref_no,
-            tanggal: result.waktu.slice(0, 10),
+            tanggal: resolvedWibDate !== '-' ? resolvedWibDate : formatDateIso(now),
             petugas_id: petugasId,
           })
         }

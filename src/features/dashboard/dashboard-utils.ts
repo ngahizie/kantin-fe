@@ -52,8 +52,7 @@ export const getLast7Days = () => {
   const today = new Date()
 
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(today.getDate() - i)
+    const d = new Date(today.getTime() - i * 86_400_000)
 
     const dateStr = formatDateIso(d)
 
@@ -62,7 +61,7 @@ export const getLast7Days = () => {
       label = 'Hari Ini'
     } else {
       const dayName = formatWeekdayShort(d)
-      const dayNum = String(d.getDate()).padStart(2, '0')
+      const dayNum = dateStr.slice(8, 10)
       const monthName = formatMonthShort(d)
       label = `${dayName} (${dayNum} ${monthName})`
     }
@@ -71,6 +70,18 @@ export const getLast7Days = () => {
   }
 
   return result
+}
+
+/**
+ * Mencocokkan timestamp (UTC ISO / offset / YYYY-MM-DD) terhadap tanggal kalender WIB (YYYY-MM-DD)
+ * agar transaksi dini hari 00:00-06:59 WIB tetap masuk ke hari WIB yang benar.
+ */
+export function isSameWibDate(
+  value: string | Date | null | undefined,
+  targetYmd: string
+): boolean {
+  if (!value || !targetYmd) return false
+  return formatDateIso(value) === targetYmd
 }
 
 const getRoundedTopBarPath = (

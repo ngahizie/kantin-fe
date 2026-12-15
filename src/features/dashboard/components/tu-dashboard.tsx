@@ -38,6 +38,7 @@ import {
   formatRupiah,
   getLast7Days,
   getStatusBadgeClass,
+  isSameWibDate,
 } from '../dashboard-utils'
 import type { RiwayatTransaksiKeseluruhanItem, RingkasanSaldoMengendap } from '@/features/laporan/types'
 import {
@@ -108,10 +109,7 @@ export const TuDashboard: React.FC = () => {
           setRecentTopups(topups.slice(0, 5))
 
           // Hitung akumulasi topup hari ini
-          const todayTxs = topups.filter((t) => {
-            if (!t.waktu) return false
-            return t.waktu.startsWith(todayStr)
-          })
+          const todayTxs = topups.filter((t) => isSameWibDate(t.waktu, todayStr))
 
           const sumToday = todayTxs.reduce((sum, t) => sum + (Number(t.nominal) || 0), 0)
           setTodayTopupSum(sumToday)
@@ -119,7 +117,7 @@ export const TuDashboard: React.FC = () => {
 
           // Susun tren 7 hari terakhir untuk top-up
           const weeklyChart: ChartDayTopup[] = sevenDays.map((d) => {
-            const dayTxs = topups.filter((t) => t.waktu && t.waktu.startsWith(d.dateStr))
+            const dayTxs = topups.filter((t) => isSameWibDate(t.waktu, d.dateStr))
             const dayNominal = dayTxs.reduce((sum, t) => sum + (Number(t.nominal) || 0), 0)
             return {
               hari: d.label,
