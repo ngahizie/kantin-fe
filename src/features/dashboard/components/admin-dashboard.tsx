@@ -39,6 +39,7 @@ import {
   formatRupiah,
   getLast7Days,
   getStatusBadgeClass,
+  isSameWibDate,
 } from '../dashboard-utils'
 import type {
   RingkasanPenjualan,
@@ -144,7 +145,7 @@ export const AdminDashboard: React.FC = () => {
         const sevenDays = getLast7Days()
         if (trxRes.status === 'fulfilled' && Array.isArray(trxRes.value)) {
           const chartData: ActivityDayItem[] = sevenDays.map((d) => {
-            const dayTxs = trxRes.value.filter((t) => t.waktu && t.waktu.startsWith(d.dateStr))
+            const dayTxs = trxRes.value.filter((t) => isSameWibDate(t.waktu, d.dateStr))
             const sukses = dayTxs.filter((t) => t.jenis === 'BELANJA').length
             const batal = dayTxs.filter((t) => t.jenis === 'VOID').length
             return {
@@ -175,10 +176,7 @@ export const AdminDashboard: React.FC = () => {
 
   const todayStr = getLast7Days()[6].dateStr
   const todayPembatalan = useMemo(() => {
-    return pembatalanList.filter((p) => {
-      const w = p.voidAt || p.waktu
-      return w && w.startsWith(todayStr)
-    })
+    return pembatalanList.filter((p) => isSameWibDate(p.voidAt || p.waktu, todayStr))
   }, [pembatalanList, todayStr])
 
   const todayBatalNominal = useMemo(() => {

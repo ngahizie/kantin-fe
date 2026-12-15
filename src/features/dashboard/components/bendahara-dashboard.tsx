@@ -39,6 +39,7 @@ import {
   formatRupiah,
   getLast7Days,
   getStatusBadgeClass,
+  isSameWibDate,
 } from '../dashboard-utils'
 import type {
   RingkasanPenjualan,
@@ -121,7 +122,7 @@ export const BendaharaDashboard: React.FC = () => {
 
           // Hitung tren harian arus kas (Penjualan vs Top-up)
           const weeklyChart: CashFlowDayItem[] = sevenDays.map((d) => {
-            const dayTxs = trxRes.value.filter((t) => t.waktu && t.waktu.startsWith(d.dateStr))
+            const dayTxs = trxRes.value.filter((t) => isSameWibDate(t.waktu, d.dateStr))
             const daySales = dayTxs
               .filter((t) => t.jenis === 'BELANJA')
               .reduce((sum, t) => sum + (Number(t.nominal) || 0), 0)

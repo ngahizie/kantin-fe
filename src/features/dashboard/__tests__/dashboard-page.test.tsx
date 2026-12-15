@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { DashboardPage } from '../dashboard-page'
-import { getStatusBadgeClass } from '../dashboard-utils'
+import { getLast7Days, getStatusBadgeClass, isSameWibDate } from '../dashboard-utils'
 import { laporanApi } from '@/features/laporan/api/laporan-api'
 import { katalogApi } from '@/features/katalog/api/katalog-api'
 import { pengaturanApi } from '@/features/pengaturan/api/pengaturan-api'
@@ -410,6 +410,70 @@ describe('DashboardPage Role-Based Data Fetching & UI Proteksi', () => {
     expect(statusCard?.textContent).not.toContain('Perlu Setor')
 
     getSpy.mockRestore()
+  })
+
+  it('mencocokkan timestamp UTC dini hari (00:00-06:59 WIB) pada dashboard TU & Admin ke hari WIB yang benar', async () => {
+    const sevenDays = getLast7Days()
+    const todayWib = sevenDays[sevenDays.length - 1].dateStr
+    const prevWib = sevenDays[sevenDays.length - 2].dateStr
+    // 01:30 WIB pada todayWib == 18:30 UTC pada prevWib
+    const earlyMorningWibAsUtc = `${prevWib}T18:30:00Z`
+    // 23:45 WIB pada prevWib == 16:45 UTC pada prevWib
+    const lateNightPrevWibAsUtc = `${prevWib}T16:45:00Z`
+
+    expect(isSameWibDate(earlyMorningWibAsUtc, todayWib)).toBe(true)
+    expect(isSameWibDate(earlyMorningWibAsUtc, prevWib)).toBe(false)
+    expect(isSameWibDate(lateNightPrevWibAsUtc, todayWib)).toBe(false)
+    expect(isSameWibDate(lateNightPrevWibAsUtc, prevWib)).toBe(true)
+
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { data: [] } })
+    try {
+      mockRole = 'tu'
+      vi.mocked(laporanApi.getRiwayatTransaksiKeseluruhan).mockResolvedValueOnce([
+        {
+          id: '990020',
+          waktu: earlyMorningWibAsUtc,
+          jenis: 'TOPUP_TUNAI',
+          arah: 'KREDIT',
+          nominal: 75000,
+          saldoSetelah: 125000,
+          titikKasir: 'TU Sekolah',
+          petugas: 'Staf TU',
+          referensiId: 'TOP-WIB-001',
+          keterangan: 'Topup dini hari WIB',
+          items: [],
+          siswaId: 210,
+          siswaNama: 'Rafi',
+          siswaNis: '210',
+          siswaKelas: '9A',
+        },
+      ])
+
+      const tuScreen = await render(<DashboardPage />)
+      const topupCard = (await tuScreen.getByText('Top-Up Tunai Hari Ini').first().element()).closest('a')
+      await expect.poll(() => topupCard?.textContent ?? '').toMatch(/Rp\s*75\.000/)
+      await tuScreen.unmount()
+
+      mockRole = 'admin'
+      vi.mocked(laporanApi.getPembatalan).mockResolvedValueOnce([
+        {
+          transaksiId: 8801,
+          siswaId: 210,
+          siswaNama: 'Rafi',
+          total: 18000,
+          alasanVoid: 'Salah item',
+          voidAt: earlyMorningWibAsUtc,
+          titikKasirNama: 'Kasir 1',
+          waktu: earlyMorningWibAsUtc,
+        },
+      ])
+
+      const adminScreen = await render(<DashboardPage />)
+      const batalCard = (await adminScreen.getByText('Pembatalan Kasir').first().element()).closest('a')
+      await expect.poll(() => batalCard?.textContent ?? '').toMatch(/Rp\s*18\.000/)
+    } finally {
+      getSpy.mockRestore()
+    }
   })
 })
 
