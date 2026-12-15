@@ -5,16 +5,14 @@ interface LaporanExportButtonProps extends ExportButtonProps {
   onExportPdf: () => void | Promise<void>
 }
 
+/**
+ * Wrapper tombol ekspor khusus halaman Laporan.
+ * Sengaja tidak menimpa `buttonVariant` agar mengikuti default `outline` pada `ExportButton`
+ * (aksi sekunder yang seragam di seluruh halaman, Issue #321).
+ */
 export function LaporanExportButton({
-  buttonVariant = 'default',
   'data-testid': dataTestId = 'btn-laporan-export',
   ...props
 }: LaporanExportButtonProps) {
-  return (
-    <ExportButton
-      buttonVariant={buttonVariant}
-      data-testid={dataTestId}
-      {...props}
-    />
-  )
+  return <ExportButton data-testid={dataTestId} {...props} />
 }

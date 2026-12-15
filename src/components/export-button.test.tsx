@@ -15,6 +15,8 @@ describe('ExportButton', () => {
     const trigger = getByRole('button', { name: /Ekspor/i })
     await expect.element(trigger).toBeInTheDocument()
     await expect.element(trigger).toBeEnabled()
+    await expect.element(trigger).toHaveClass('border', 'bg-background')
+    await expect.element(trigger).not.toHaveClass('bg-primary')
 
     await userEvent.click(trigger)
 
