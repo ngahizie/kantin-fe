@@ -92,6 +92,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
   const [batchItems, setBatchItems] = useState<BatchMutasiItem[]>([])
   const [cameraOpen, setCameraOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submitLockRef = useRef(false)
 
   const scanInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -209,6 +210,8 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
+
     const cleanRef = referensiId.trim()
     if (!cleanRef) {
       toast.error('Nomor referensi/bukti wajib diisi.')
@@ -232,14 +235,28 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
         return
       }
       if (mode === 'RUSAK') {
-        const invalidRusak = batchItems.find((it) => it.qty < 1)
+        const invalidRusak = batchItems.find((it) => !Number.isInteger(it.qty) || it.qty < 1)
         if (invalidRusak) {
-          toast.error(`Jumlah barang rusak "${invalidRusak.nama}" minimal 1 unit.`)
+          toast.error(`Jumlah barang rusak "${invalidRusak.nama}" minimal 1 unit bilangan bulat.`)
+          return
+        }
+        const exceedRusak = batchItems.find((it) => it.qty > Math.max(0, it.stokBerjalan))
+        if (exceedRusak) {
+          toast.error(
+            `Jumlah barang rusak "${exceedRusak.nama}" (${exceedRusak.qty}) melebihi stok berjalan (${Math.max(0, exceedRusak.stokBerjalan)}).`
+          )
+          return
+        }
+      } else {
+        const invalidOpname = batchItems.find((it) => !Number.isInteger(it.qtyFisik) || it.qtyFisik < 0)
+        if (invalidOpname) {
+          toast.error(`Stok fisik "${invalidOpname.nama}" harus bilangan bulat minimal 0.`)
           return
         }
       }
     }
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       if (mode === 'MASUK') {
@@ -278,6 +295,7 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
       const rawMsg = axiosErr.response?.data?.message || axiosErr.message || ''
       toast.error(sanitizeStokErrorMessage(rawMsg, 'Gagal menyimpan mutasi stok batch'))
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }

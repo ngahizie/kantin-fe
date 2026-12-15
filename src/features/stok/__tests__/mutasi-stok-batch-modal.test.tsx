@@ -437,4 +437,52 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
       document.documentElement.classList.remove('dark')
     }
   })
+
+  it('mencegah double-submit mutasi batch saat request pending dan menolak qty RUSAK melebihi stok berjalan', async () => {
+    let resolveBatch: (val: never[]) => void = () => {}
+    const pendingBatch = new Promise<never[]>((resolve) => {
+      resolveBatch = resolve
+    })
+    const batchSpy = vi.spyOn(stokApi, 'catatBarangMasukBatch').mockReturnValue(pendingBatch)
+    const opnameSpy = vi.spyOn(stokApi, 'sesuaikanOpnameBatch').mockResolvedValue({
+      referensiId: 'RSK-TEST',
+      jumlahBerubah: 0,
+      jumlahTanpaSelisih: 0,
+      items: [],
+    })
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+
+    await render(
+      <MutasiStokBatchModal
+        open
+        onOpenChange={() => {}}
+        menus={sampleMenus}
+        onSuccess={() => {}}
+      />
+    )
+
+    const scanInput = page.getByTestId('input-batch-barcode-scan')
+    await userEvent.fill(scanInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByText('Air Mineral 600ml', { exact: true })).toBeInTheDocument()
+
+    // Uji batas RUSAK > stokBerjalan (12) terlebih dahulu
+    await userEvent.click(page.getByRole('button', { name: 'Barang Rusak' }))
+    await userEvent.fill(page.getByLabelText('Qty Air Mineral 600ml'), '15')
+    await userEvent.click(page.getByTestId('btn-batch-submit'))
+    expect(opnameSpy).not.toHaveBeenCalled()
+
+    // Kembali ke mode Barang Masuk untuk uji lock double-submit
+    await userEvent.click(page.getByRole('button', { name: 'Barang Masuk' }))
+    const submitBtn = page.getByTestId('btn-batch-submit')
+    const formEl = (submitBtn.element() as HTMLElement).closest('form')
+    await userEvent.click(submitBtn)
+    formEl?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+
+    await vi.waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    resolveBatch([])
+  })
 })

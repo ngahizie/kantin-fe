@@ -114,4 +114,61 @@ describe('TitikKasirPage Admin UI', () => {
     expect(deleteSpy).toHaveBeenCalledWith('/api/pengaturan-kantin/titik-kasir/15')
     await expect.element(screen.getByText('Kasir Kantin Utama')).not.toBeInTheDocument()
   })
+
+  it('menonaktifkan Switch saat toggle aktif masih diproses agar tidak memicu request paralel', async () => {
+    let resolvePatch: (val: unknown) => void = () => {}
+    const patchPromise = new Promise((resolve) => {
+      resolvePatch = resolve
+    })
+    const patchSpy = vi.spyOn(apiClient, 'patch').mockReturnValue(patchPromise as never)
+
+    vi.spyOn(apiClient, 'get').mockResolvedValue({
+      data: {
+        code: 200,
+        status: 'SUCCESS',
+        data: [
+          {
+            id: 15,
+            sekolahId: 1,
+            nama: 'Kasir Kantin Utama',
+            kode: 'KSR-01',
+            aktif: true,
+            createdAt: '2026-11-10T08:00:00Z',
+            updatedAt: '2026-11-10T08:00:00Z',
+          },
+        ],
+      },
+    } as never)
+
+    const screen = await render(<TitikKasirPage />)
+    await expect.element(screen.getByText('Kasir Kantin Utama')).toBeInTheDocument()
+
+    const switchBtn = screen.getByRole('switch')
+    await userEvent.click(switchBtn)
+
+    await vi.waitFor(() => {
+      expect(patchSpy).toHaveBeenCalledTimes(1)
+    })
+    expect((switchBtn.element() as HTMLButtonElement).disabled).toBe(true)
+
+    // Klik ulang saat pending tidak boleh mengirim request kedua
+    ;(switchBtn.element() as HTMLButtonElement).click()
+    expect(patchSpy).toHaveBeenCalledTimes(1)
+
+    resolvePatch({
+      data: {
+        code: 200,
+        status: 'SUCCESS',
+        data: {
+          id: 15,
+          sekolahId: 1,
+          nama: 'Kasir Kantin Utama',
+          kode: 'KSR-01',
+          aktif: false,
+          createdAt: '2026-11-10T08:00:00Z',
+          updatedAt: '2026-11-10T08:00:00Z',
+        },
+      },
+    })
+  })
 })

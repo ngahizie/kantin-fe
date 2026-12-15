@@ -1,4 +1,4 @@
-import { useState, useId } from 'react'
+import { useState, useId, useRef } from 'react'
 import {
   Coins,
   CheckCircle2,
@@ -70,6 +70,7 @@ function KonfirmasiSetoranFormContent({
   const [showCalculator, setShowCalculator] = useState(false)
   const [pecahanCounts, setPecahanCounts] = useState<Record<number, number>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submitLockRef = useRef(false)
 
   const uangFisikInputId = useId()
   const catatanInputId = useId()
@@ -93,10 +94,16 @@ function KonfirmasiSetoranFormContent({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitLockRef.current || isSubmitting) return
 
     // Tabel setoran di backend bersifat append-only / imutabel — konfirmasi ulang tidak diizinkan.
     if (isSetoranConfirmed(setoran.status)) {
       toast.error('Setoran ini sudah dikonfirmasi dan bersifat final.')
+      return
+    }
+
+    if (!setoran.petugas_id || setoran.petugas_id <= 0) {
+      toast.error('ID petugas TU tidak valid.')
       return
     }
 
@@ -107,14 +114,15 @@ function KonfirmasiSetoranFormContent({
 
     const cleanCatatan = catatan.trim().slice(0, 500)
 
+    submitLockRef.current = true
     setIsSubmitting(true)
     try {
       const dateCode = (setoran.tanggal || formatDateIso(new Date())).replace(/-/g, '')
-      const refId = `BA-SETORAN-${dateCode}-${setoran.petugas_id || setoran.id}`
+      const refId = `BA-SETORAN-${dateCode}-${setoran.petugas_id}`
 
       const payload = {
         tanggal: setoran.tanggal,
-        petugasId: setoran.petugas_id || 1,
+        petugasId: setoran.petugas_id,
         jumlahDisetor: uangFisik,
         referensiId: refId,
         catatan: cleanCatatan || undefined,
@@ -165,6 +173,7 @@ function KonfirmasiSetoranFormContent({
           'Gagal mengonfirmasi setoran kas ke server.'
       )
     } finally {
+      submitLockRef.current = false
       setIsSubmitting(false)
     }
   }

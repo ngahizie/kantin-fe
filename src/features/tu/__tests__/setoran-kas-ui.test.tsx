@@ -152,4 +152,62 @@ describe('SetoranKasPage RBAC, SSOT Kosong, Imutabilitas & Cetak Berita Acara', 
     expect(dialog.textContent).not.toMatch(/Total Uang Fisik Disetor:\s*Rp\s*50\.000/)
     expect(dialog.textContent).toMatch(/Selisih Kas Fisik:\s*-Rp\s*50\.000/)
   })
+
+  it('mencegah double-submit pada konfirmasi setoran kas TU', async () => {
+    const todayStr = formatDateIso(new Date())
+    useAuthStore.getState().auth.setUser({
+      userId: 5,
+      nama: 'Bendahara Sekolah',
+      email: 'bendahara@skoolia.id',
+      sekolahId: 10,
+      sekolahNama: 'SMA 1',
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+
+    vi.spyOn(laporanApi, 'getSetoranTu').mockResolvedValue([
+      {
+        petugasId: 2,
+        tanggal: todayStr,
+        totalTopup: 100000,
+        jumlahDisetor: 0,
+        selisih: 100000,
+        referensiId: null,
+      },
+    ])
+
+    let resolvePost: (val: unknown) => void = () => {}
+    const pendingPost = new Promise((resolve) => {
+      resolvePost = resolve
+    })
+    const postSpy = vi.spyOn(apiClient, 'post').mockReturnValue(pendingPost as never)
+
+    const screen = await render(<SetoranKasPage />)
+    const terimaBtn = screen.getByRole('button', { name: /Terima Kas/i })
+    await expect.element(terimaBtn).toBeInTheDocument()
+    await userEvent.click(terimaBtn)
+
+    const submitBtn = screen.getByRole('button', { name: /Simpan & Terima Setoran/i })
+    await expect.element(submitBtn).toBeInTheDocument()
+    const formEl = (submitBtn.element() as HTMLElement).closest('form')
+
+    await userEvent.click(submitBtn)
+    formEl?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+
+    await vi.waitFor(() => {
+      expect(postSpy).toHaveBeenCalledTimes(1)
+    })
+
+    resolvePost({
+      data: {
+        code: 200,
+        data: {
+          referensiId: `BA-SETORAN-${todayStr.replace(/-/g, '')}-2`,
+          jumlahDisetor: 100000,
+          selisih: 0,
+          status: 'DIKONFIRMASI',
+        },
+      },
+    })
+  })
 })
