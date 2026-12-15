@@ -180,6 +180,44 @@ describe('Kasir POS HTTP 503 & Retry Idempoten (Sync BE #449 / FE #227)', () => 
     await userEvent.click(page.getByRole('button', { name: /Proses Tap/i }))
 
     await expect.element(page.getByText('Transaksi Kasir Ditolak')).toBeInTheDocument()
+    await expect
+      .element(page.getByText(/Server mendeteksi kegagalan pada tahap validasi transaksi tap RFID\./i))
+      .toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /Coba Lagi/i })).not.toBeInTheDocument()
+  })
+
+  it('menampilkan teks transaksi tunai (bukan tap RFID) saat pembayaran tunai ditolak 409 (Issue #318)', async () => {
+    setupBasePosMocks()
+
+    const tunaiError = new AxiosError('Conflict')
+    tunaiError.response = {
+      status: 409,
+      statusText: 'Conflict',
+      headers: {},
+      config: {} as AxiosResponse['config'],
+      data: {
+        message: 'Uang tunai kurang Rp 2000',
+      },
+    } as AxiosResponse
+
+    vi.spyOn(kasirApi, 'prosesTap').mockRejectedValueOnce(tunaiError)
+
+    useCartStore.getState().addItem(mockMenu, 1)
+
+    const screen = await render(<KasirPosPage />)
+    await expect.element(screen.getByText('Nasi Goreng Spesial').first()).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: /Tunai/i }))
+    const uangInput = screen.getByLabelText(/Uang Diterima/i)
+    await userEvent.fill(uangInput, '12000')
+    await userEvent.click(screen.getByRole('button', { name: /Bayar Tunai/i }))
+
+    await expect.element(page.getByText('Pembayaran Tunai Ditolak')).toBeInTheDocument()
+    await expect
+      .element(page.getByText(/Server mendeteksi kegagalan pada tahap validasi transaksi tunai\./i))
+      .toBeInTheDocument()
+    await expect.element(page.getByText('Uang tunai kurang Rp 2000')).toBeInTheDocument()
+    await expect.element(page.getByText(/tap RFID/i)).not.toBeInTheDocument()
+    await expect.element(page.getByText(/UID Terbaca:/i)).not.toBeInTheDocument()
   })
 })

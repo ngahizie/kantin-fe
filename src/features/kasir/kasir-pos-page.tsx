@@ -714,7 +714,7 @@ export const KasirPosPage: React.FC = () => {
             idempotencyKey,
           })
         }
-        setErrorInfo(info)
+        setErrorInfo({ ...info, metodeBayar: 'SALDO' })
         setErrorModalOpen(true)
 
         void logKasirAuditEvent({
@@ -1072,7 +1072,7 @@ export const KasirPosPage: React.FC = () => {
             idempotencyKey,
           })
         }
-        setErrorInfo(info)
+        setErrorInfo({ ...info, metodeBayar: 'TUNAI' })
         setErrorModalOpen(true)
 
         void logKasirAuditEvent({
