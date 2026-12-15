@@ -15,10 +15,11 @@ describe('LaporanExportButton', () => {
       />
     )
 
-    // Tombol tunggal awal memakai varian default (solid primary)
+    // Tombol tunggal awal memakai varian outline yang seragam dengan ExportButton (Issue #321)
     const exportBtn = getByRole('button', { name: /Ekspor/i })
     await expect.element(exportBtn).toBeInTheDocument()
-    await expect.element(exportBtn).toHaveClass('bg-primary')
+    await expect.element(exportBtn).toHaveClass('border', 'bg-background')
+    await expect.element(exportBtn).not.toHaveClass('bg-primary')
 
     // Dialog belum terbuka
     await expect.element(getByText('Pilih Format Ekspor')).not.toBeInTheDocument()

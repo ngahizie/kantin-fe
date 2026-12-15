@@ -34,6 +34,7 @@ export function ExportButton({
   label = 'Ekspor',
   dialogTitle = 'Pilih Format Ekspor',
   className,
+  // Ekspor adalah aksi sekunder di semua halaman; gunakan 'outline' sebagai satu sumber kebenaran (#321).
   buttonVariant = 'outline',
   'data-testid': dataTestId = 'btn-export',
 }: ExportButtonProps) {
