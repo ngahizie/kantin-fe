@@ -193,6 +193,7 @@ export const KasirPosPage: React.FC = () => {
   const [errorInfo, setErrorInfo] = useState<TransactionErrorInfo | null>(null)
   const [pendingRetry, setPendingRetry] = useState<PendingRetryTransaction | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
+  const processingLockRef = useRef(false)
   const tapCompletedRef = useRef(false)
 
   // Pending Tap Confirmation (Mode Konfirmasi Manual BE, Issue #220)
@@ -627,7 +628,7 @@ export const KasirPosPage: React.FC = () => {
       reuseIdempotencyKey?: string
     ) => {
       const cleanUid = scannedUid.trim().toUpperCase()
-      if (!cleanUid || isProcessing) return
+      if (!cleanUid || processingLockRef.current || isProcessing) return
 
       const targetTitikKasirId = activeTitikKasirId ?? sesi?.titikKasirId
       if (!targetTitikKasirId || targetTitikKasirId <= 0) {
@@ -641,6 +642,7 @@ export const KasirPosPage: React.FC = () => {
         ? (alasanStokMinusOverride ?? confirmedAlasanStokMinus ?? undefined)
         : undefined
       setPendingRetry(null)
+      processingLockRef.current = true
       setIsProcessing(true)
 
       try {
@@ -728,6 +730,7 @@ export const KasirPosPage: React.FC = () => {
           },
         })
       } finally {
+        processingLockRef.current = false
         setIsProcessing(false)
         setConfirmedAlasanStokMinus(null)
       }
@@ -928,7 +931,7 @@ export const KasirPosPage: React.FC = () => {
         return
       }
 
-      if (!cleanUid || isProcessing) return
+      if (!cleanUid || processingLockRef.current || isProcessing) return
 
       if (items.length === 0) {
         playError()
@@ -966,7 +969,7 @@ export const KasirPosPage: React.FC = () => {
       alasanStokMinusOverride?: string,
       reuseIdempotencyKey?: string
     ) => {
-      if (isProcessing) return
+      if (processingLockRef.current || isProcessing) return
 
       const targetTitikKasirId = activeTitikKasirId ?? sesi?.titikKasirId
       if (!targetTitikKasirId || targetTitikKasirId <= 0) {
@@ -981,6 +984,7 @@ export const KasirPosPage: React.FC = () => {
         ? (alasanStokMinusOverride ?? confirmedAlasanStokMinus ?? undefined)
         : undefined
       setPendingRetry(null)
+      processingLockRef.current = true
       setIsProcessing(true)
 
       try {
@@ -1086,6 +1090,7 @@ export const KasirPosPage: React.FC = () => {
           },
         })
       } finally {
+        processingLockRef.current = false
         setIsProcessing(false)
         setConfirmedAlasanStokMinus(null)
       }
@@ -1140,7 +1145,7 @@ export const KasirPosPage: React.FC = () => {
         return
       }
 
-      if (isProcessing) return
+      if (processingLockRef.current || isProcessing) return
 
       if (items.length === 0) {
         playError()
@@ -1641,7 +1646,9 @@ export const KasirPosPage: React.FC = () => {
               Batalkan
             </AlertDialogCancel>
             <AlertDialogAction
+              disabled={isProcessing}
               onClick={async () => {
+                if (processingLockRef.current || isProcessing) return
                 const alasan = confirmedAlasanStokMinus ?? undefined
                 if (pendingCashAmount !== null) {
                   const cashAmount = pendingCashAmount

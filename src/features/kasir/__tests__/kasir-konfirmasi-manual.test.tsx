@@ -350,4 +350,51 @@ describe('Konfirmasi Manual Kasir POS (Issue #220)', () => {
     await expect.element(screen.getByText('Sinta Maharani')).toBeInTheDocument()
     await expect.element(screen.getByText('Waktu tidak tersedia')).toBeInTheDocument()
   })
+
+  it('mencegah double-submit pada konfirmasi manual tunai agar kasirApi.prosesTap hanya terpanggil 1 kali', async () => {
+    setupBasePosMocks(true)
+
+    let resolveTap: (val: Awaited<ReturnType<typeof kasirApi.prosesTap>>) => void = () => {}
+    const pendingPromise = new Promise<Awaited<ReturnType<typeof kasirApi.prosesTap>>>((resolve) => {
+      resolveTap = resolve
+    })
+    const prosesTapSpy = vi.spyOn(kasirApi, 'prosesTap').mockReturnValue(pendingPromise)
+
+    useCartStore.getState().addItem(mockMenu, 1)
+    const screen = await render(<KasirPosPage />)
+    await expect.element(screen.getByText('Nasi Goreng Spesial').first()).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: /Tunai/i }))
+    await userEvent.fill(screen.getByLabelText(/Uang Diterima/i), '15000')
+    await userEvent.click(screen.getByRole('button', { name: /Bayar Tunai/i }))
+
+    const confirmBtn = page.getByRole('button', { name: /Ya, Proses Transaksi/i })
+    await expect.element(confirmBtn).toBeInTheDocument()
+
+    // Klik ganda cepat sebelum React commit state disable
+    const confirmEl = confirmBtn.element() as HTMLButtonElement
+    confirmEl.click()
+    confirmEl.click()
+
+    await vi.waitFor(() => {
+      expect(prosesTapSpy).toHaveBeenCalledTimes(1)
+    })
+
+    resolveTap({
+      transaksi_id: 9501,
+      transaksiId: 9501,
+      nomorStruk: 'TRX-TUNAI-01',
+      total: 12000,
+      waktu: '2026-12-15T05:00:00Z',
+      metodeBayar: 'TUNAI',
+      uangDiterima: 15000,
+      kembalian: 3000,
+      pembeli: {
+        nama: 'Tamu (tunai)',
+        kelas: '-',
+        sisa_saldo: null,
+        saldoSisa: null,
+      },
+    })
+  })
 })

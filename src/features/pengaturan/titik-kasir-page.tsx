@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import {
   Store,
   Plus,
@@ -64,6 +64,8 @@ export const TitikKasirPage: React.FC = () => {
   // Delete Dialog State
   const [deletingItem, setDeletingItem] = useState<TitikKasir | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [togglingIds, setTogglingIds] = useState<Record<number, boolean>>({})
+  const togglingLockRef = useRef<Set<number>>(new Set())
 
   const loadData = useCallback(async () => {
     try {
@@ -166,6 +168,9 @@ export const TitikKasirPage: React.FC = () => {
   }
 
   const handleToggleAktif = async (item: TitikKasir) => {
+    if (togglingLockRef.current.has(item.id)) return
+    togglingLockRef.current.add(item.id)
+    setTogglingIds((prev) => ({ ...prev, [item.id]: true }))
     try {
       const newStatus = !item.aktif
       await pengaturanApi.toggleTitikKasirAktif(item.id, newStatus)
@@ -177,6 +182,13 @@ export const TitikKasirPage: React.FC = () => {
       const errorObj = err as { response?: { data?: { message?: string } } }
       const msg = errorObj.response?.data?.message || 'Gagal memperbarui status titik kasir'
       toast.error(msg)
+    } finally {
+      togglingLockRef.current.delete(item.id)
+      setTogglingIds((prev) => {
+        const next = { ...prev }
+        delete next[item.id]
+        return next
+      })
     }
   }
 
@@ -431,6 +443,7 @@ export const TitikKasirPage: React.FC = () => {
                           <div className='flex items-center justify-center gap-2'>
                             <Switch
                               checked={item.aktif}
+                              disabled={Boolean(togglingIds[item.id])}
                               onCheckedChange={() => handleToggleAktif(item)}
                               title={`Klik untuk ${item.aktif ? 'menonaktifkan' : 'mengaktifkan'}`}
                             />
