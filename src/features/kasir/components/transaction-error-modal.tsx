@@ -27,12 +27,14 @@ export interface TransactionErrorInfo {
   uid?: string
   status?: number
   isTransient?: boolean
+  metodeBayar?: 'SALDO' | 'TUNAI'
 }
 
 interface TransactionErrorModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   errorInfo: TransactionErrorInfo | null
+  metodeBayar?: 'SALDO' | 'TUNAI'
   onRetry?: () => void
 }
 
@@ -40,10 +42,13 @@ export const TransactionErrorModal: React.FC<TransactionErrorModalProps> = ({
   open,
   onOpenChange,
   errorInfo,
+  metodeBayar: metodeBayarProp,
   onRetry,
 }) => {
   if (!errorInfo) return null
 
+  const metodeBayar = metodeBayarProp ?? errorInfo.metodeBayar
+  const isTunai = metodeBayar === 'TUNAI'
   const isTransient = Boolean(errorInfo.isTransient || errorInfo.status === 503)
   const isSaldoKurang =
     !isTransient &&
@@ -88,12 +93,18 @@ export const TransactionErrorModal: React.FC<TransactionErrorModalProps> = ({
                 : 'text-xl font-bold tracking-tight text-destructive'
             }
           >
-            {isTransient ? 'Server Sedang Sibuk' : 'Transaksi Kasir Ditolak'}
+            {isTransient
+              ? 'Server Sedang Sibuk'
+              : isTunai
+                ? 'Pembayaran Tunai Ditolak'
+                : 'Transaksi Kasir Ditolak'}
           </DialogTitle>
           <DialogDescription className='text-xs text-muted-foreground'>
             {isTransient
               ? 'Antrean transaksi sedang padat. Pesanan tetap tersimpan dan aman untuk dicoba ulang.'
-              : 'Server mendeteksi kegagalan pada tahap validasi transaksi tap RFID.'}
+              : isTunai
+                ? 'Server mendeteksi kegagalan pada tahap validasi transaksi tunai.'
+                : 'Server mendeteksi kegagalan pada tahap validasi transaksi tap RFID.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +146,7 @@ export const TransactionErrorModal: React.FC<TransactionErrorModalProps> = ({
             </div>
           )}
 
-          {errorInfo.uid && (
+          {errorInfo.uid && !isTunai && (
             <div className='flex items-center justify-center gap-2 text-xs text-muted-foreground'>
               <span>UID Terbaca:</span>
               <span className='rounded-full border border-border bg-muted/50 px-2.5 py-0.5 font-mono font-bold tracking-wider tabular-nums text-foreground'>
