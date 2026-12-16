@@ -20,6 +20,8 @@ import { formatRupiah, formatTimeString } from '@/lib/formatters'
 import {
   getErrorMessage,
   getHttpStatus,
+  getRateLimitMessage,
+  isRateLimitError,
   isTimeoutError,
   SERVICE_UNAVAILABLE_MESSAGE,
   TIMEOUT_ERROR_MESSAGE,
@@ -122,14 +124,17 @@ function extractKasirTransactionError(
   }
   const status = getHttpStatus(err)
   const isTimeout = isTimeoutError(err)
-  const isTransient = status === 503 || isTimeout
+  const isRateLimited = isRateLimitError(err)
+  const isTransient = status === 503 || isTimeout || isRateLimited
   const rawMsg = isTimeout
     ? TIMEOUT_ERROR_MESSAGE
-    : status === 503
-      ? axiosErr.response?.data?.message || SERVICE_UNAVAILABLE_MESSAGE
-      : axiosErr.response?.data?.message ||
-        (err instanceof Error ? err.message : '') ||
-        defaultFallback
+    : isRateLimited
+      ? getRateLimitMessage(err)
+      : status === 503
+        ? axiosErr.response?.data?.message || SERVICE_UNAVAILABLE_MESSAGE
+        : axiosErr.response?.data?.message ||
+          (err instanceof Error ? err.message : '') ||
+          defaultFallback
   const message = sanitizeKasirErrorMessage(
     rawMsg,
     isTransient ? SERVICE_UNAVAILABLE_MESSAGE : defaultFallback

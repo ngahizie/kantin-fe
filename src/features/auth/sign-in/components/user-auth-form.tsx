@@ -20,6 +20,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 import { resolveUserRole } from '@/lib/role-utils'
+import { parseRetryAfterSeconds } from '@/lib/validation-error'
 import { ROLE_CONFIGS, getRoleHomePath } from '@/stores/use-role-store'
 
 export const LOGIN_LOCKOUT_DEADLINE_KEY = 'kantin_login_lockout_until'
@@ -107,45 +108,6 @@ function evaluateSubmitLockout(stateDeadline: number | null): {
       : readLockoutDeadline(now)
   const blocked = Boolean(activeDeadline && now < activeDeadline)
   return { blocked, now, activeDeadline }
-}
-
-function parseRetryAfterSeconds(headers: unknown, now = Date.now()): number | null {
-  if (!headers || typeof headers !== 'object') return null
-
-  let rawValue: unknown
-  const axiosHeaders = headers as { get?: (name: string) => unknown }
-  if (typeof axiosHeaders.get === 'function') {
-    rawValue = axiosHeaders.get('retry-after') ?? axiosHeaders.get('Retry-After')
-  }
-
-  if (rawValue === undefined || rawValue === null) {
-    const record = headers as Record<string, unknown>
-    const matchedKey = Object.keys(record).find(
-      (key) => key.toLowerCase() === 'retry-after'
-    )
-    if (matchedKey) {
-      rawValue = record[matchedKey]
-    }
-  }
-
-  if (rawValue === undefined || rawValue === null) return null
-
-  const normalized = Array.isArray(rawValue) ? rawValue[0] : rawValue
-  const str = String(normalized).trim()
-  if (!str) return null
-
-  if (/^\d+$/.test(str)) {
-    const parsed = Number.parseInt(str, 10)
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null
-  }
-
-  const parsedDate = Date.parse(str)
-  if (Number.isFinite(parsedDate)) {
-    const diffSeconds = Math.ceil((parsedDate - now) / 1000)
-    return diffSeconds > 0 ? diffSeconds : null
-  }
-
-  return null
 }
 
 const formSchema = z.object({

@@ -49,7 +49,10 @@ export const TransactionErrorModal: React.FC<TransactionErrorModalProps> = ({
 
   const metodeBayar = metodeBayarProp ?? errorInfo.metodeBayar
   const isTunai = metodeBayar === 'TUNAI'
-  const isTransient = Boolean(errorInfo.isTransient || errorInfo.status === 503)
+  const isRateLimited = errorInfo.status === 429
+  const isTransient = Boolean(
+    errorInfo.isTransient || errorInfo.status === 503 || isRateLimited
+  )
   const isSaldoKurang =
     !isTransient &&
     (Boolean(errorInfo.kekurangan) ||
@@ -93,18 +96,22 @@ export const TransactionErrorModal: React.FC<TransactionErrorModalProps> = ({
                 : 'text-xl font-bold tracking-tight text-destructive'
             }
           >
-            {isTransient
-              ? 'Server Sedang Sibuk'
-              : isTunai
-                ? 'Pembayaran Tunai Ditolak'
-                : 'Transaksi Kasir Ditolak'}
+            {isRateLimited
+              ? 'Terlalu Banyak Permintaan'
+              : isTransient
+                ? 'Server Sedang Sibuk'
+                : isTunai
+                  ? 'Pembayaran Tunai Ditolak'
+                  : 'Transaksi Kasir Ditolak'}
           </DialogTitle>
           <DialogDescription className='text-xs text-muted-foreground'>
-            {isTransient
-              ? 'Antrean transaksi sedang padat. Pesanan tetap tersimpan dan aman untuk dicoba ulang.'
-              : isTunai
-                ? 'Server mendeteksi kegagalan pada tahap validasi transaksi tunai.'
-                : 'Server mendeteksi kegagalan pada tahap validasi transaksi tap RFID.'}
+            {isRateLimited
+              ? 'Permintaan ke server melebihi batas sementara. Tunggu beberapa detik sebelum mencoba ulang.'
+              : isTransient
+                ? 'Antrean transaksi sedang padat. Pesanan tetap tersimpan dan aman untuk dicoba ulang.'
+                : isTunai
+                  ? 'Server mendeteksi kegagalan pada tahap validasi transaksi tunai.'
+                  : 'Server mendeteksi kegagalan pada tahap validasi transaksi tap RFID.'}
           </DialogDescription>
         </DialogHeader>
 

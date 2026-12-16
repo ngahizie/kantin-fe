@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
+import { toast } from 'sonner'
 import apiClient from '@/lib/api-client'
 import { useAuthStore } from '@/stores/auth-store'
+import { saldoRefundApi } from '../api/saldo-refund-api'
 import { RefundSiswaKeluarPage } from '../refund-siswa-keluar-page'
 
 vi.mock('@/components/layout/header', () => ({
@@ -107,4 +110,42 @@ describe('RefundSiswaKeluarPage Kontrol Akses Peran (REF-01)', () => {
         .not.toBeInTheDocument()
     }
   )
+
+  it('menampilkan pesan error spesifik saat upload bukti refund gagal karena 400 atau 429', async () => {
+    const toastErrSpy = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    useAuthStore.getState().auth.setUser({
+      userId: '3',
+      nama: 'Bendahara Sekolah',
+      email: 'bendahara@skoolia.id',
+      username: 'bendahara10',
+      sekolahId: 10,
+      sekolahNama: 'PAUD SKOOLIA',
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+
+    vi.spyOn(saldoRefundApi, 'uploadBuktiRefund').mockRejectedValueOnce({
+      response: {
+        status: 429,
+        headers: { 'Retry-After': '60' },
+        data: { message: 'Terlalu banyak permintaan, coba lagi dalam 60 detik' },
+      },
+    })
+
+    const screen = await render(<RefundSiswaKeluarPage />)
+    await userEvent.click(screen.getByRole('button', { name: /Kembalikan ke Ortu/i }))
+
+    const fileInput = document.querySelector("input[type='file']") as HTMLInputElement
+    expect(fileInput).not.toBeNull()
+    await userEvent.upload(
+      fileInput,
+      new File(['dummy-png'], 'bukti.png', { type: 'image/png' })
+    )
+
+    await vi.waitFor(() => {
+      expect(toastErrSpy).toHaveBeenCalledWith(
+        'Terlalu banyak permintaan, coba lagi dalam 60 detik'
+      )
+    })
+  })
 })

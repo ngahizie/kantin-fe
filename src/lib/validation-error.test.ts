@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   extractValidationMessage,
   getErrorMessage,
+  getRateLimitMessage,
+  isRateLimitError,
   parseBackendValidation,
+  parseRetryAfterSeconds,
   isTimeoutError,
   isServiceUnavailableError,
+  RATE_LIMIT_MESSAGE,
   TIMEOUT_ERROR_MESSAGE,
   SERVICE_UNAVAILABLE_MESSAGE,
 } from './validation-error'
@@ -160,6 +164,34 @@ describe('validation-error utilities', () => {
         data: new Blob(['{}'], { type: 'application/json' }),
       } as AxiosResponse
       expect(getErrorMessage(busyBlobErr)).toBe(SERVICE_UNAVAILABLE_MESSAGE)
+    })
+
+    it('normalizes HTTP 429 responses and parses Retry-After header', () => {
+      expect(parseRetryAfterSeconds({ 'Retry-After': '45' })).toBe(45)
+
+      const rateHeaderErr = new AxiosError('Request failed with status code 429')
+      rateHeaderErr.response = {
+        status: 429,
+        headers: { 'retry-after': '30' },
+        data: { message: 'Too Many Requests' },
+      } as unknown as AxiosResponse
+      expect(isRateLimitError(rateHeaderErr)).toBe(true)
+      expect(getErrorMessage(rateHeaderErr)).toBe(
+        'Terlalu banyak permintaan, coba lagi dalam 30 detik.'
+      )
+
+      const rateBodyErr = new AxiosError('Too Many Requests')
+      rateBodyErr.response = {
+        status: 429,
+        headers: { 'Retry-After': '60' },
+        data: { message: 'Terlalu banyak permintaan, coba lagi dalam 60 detik' },
+      } as unknown as AxiosResponse
+      expect(getRateLimitMessage(rateBodyErr)).toBe(
+        'Terlalu banyak permintaan, coba lagi dalam 60 detik'
+      )
+
+      const ratePlainErr = { response: { status: 429 } }
+      expect(getRateLimitMessage(ratePlainErr)).toBe(RATE_LIMIT_MESSAGE)
     })
   })
 })
