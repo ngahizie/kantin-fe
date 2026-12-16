@@ -35,9 +35,60 @@ export function generateIdempotencyKey(): string {
   throw new Error('Web Crypto API tidak tersedia untuk pembangkitan idempotency key')
 }
 
+interface RawTapPembeli {
+  nama?: string
+  kelas?: string | null
+  nis?: string | null
+  foto_url?: string | null
+  fotoUrl?: string | null
+  sisa_saldo?: number | null
+  saldoSisa?: number | null
+}
+
+interface RawTapResponse {
+  metodeBayar?: string
+  metode_bayar?: string
+  total?: number
+  uangDiterima?: number | null
+  uang_diterima?: number | null
+  kembalian?: number | null
+  pembeli?: RawTapPembeli
+  nama?: string
+  kelas?: string | null
+  nis?: string | null
+  fotoUrl?: string | null
+  foto_url?: string | null
+  saldoSisa?: number | null
+  sisa_saldo?: number | null
+  pendingId?: number | null
+  pending_id?: number | null
+  menungguKonfirmasi?: boolean
+  menunggu_konfirmasi?: boolean
+  sesiId?: number | null
+  sesi_id?: number | null
+  sesiKasirId?: number | null
+  sesi_kasir_id?: number | null
+  kasirId?: number | string | null
+  kasir_id?: number | string | null
+  petugasId?: number | string | null
+  petugas_id?: number | string | null
+  waktu?: string | null
+  createdAt?: string | null
+  created_at?: string | null
+  transaksi_id?: number
+  transaksiId?: number
+  nomorStruk?: string | null
+  nomor_struk?: string | null
+  kodeStruk?: string | null
+  kode_struk?: string | null
+  nomorReferensi?: string | null
+  titikKasir?: string | null
+  titik_kasir?: string | null
+  namaItem?: unknown[]
+}
+
 function mapTapResponse(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  raw: any,
+  raw: RawTapResponse,
   fallbackMetodeBayar: MetodeBayarKasir = 'SALDO',
   fallbackBuyerName?: string
 ): TapTransaksiData {
@@ -200,8 +251,7 @@ export const kasirApi = {
       }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await apiClient.post<ApiResponse<any>>(
+    const res = await apiClient.post<ApiResponse<RawTapResponse>>(
       '/api/kasir/tap',
       payload
     )
@@ -221,8 +271,7 @@ export const kasirApi = {
    * Di sini barulah saldo siswa & stok menu dipotong oleh backend.
    */
   async konfirmasiTap(pendingId: number): Promise<TapTransaksiData> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await apiClient.post<ApiResponse<any>>(
+    const res = await apiClient.post<ApiResponse<RawTapResponse>>(
       `/api/kasir/tap/${pendingId}/konfirmasi`
     )
     notifyKatalogChanged('kasir')
@@ -241,8 +290,7 @@ export const kasirApi = {
    * Ambil daftar tap yang masih menunggu konfirmasi petugas (PRD §6.1, Issue #220).
    */
   async getTapMenunggu(): Promise<TapTransaksiData[]> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await apiClient.get<ApiResponse<any[]>>(
+    const res = await apiClient.get<ApiResponse<RawTapResponse[]>>(
       '/api/kasir/tap/menunggu'
     )
     const list = res.data?.data || []
