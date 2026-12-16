@@ -53,6 +53,7 @@ import {
   type KategoriItem,
   type SatuanType,
 } from './types'
+import { pilihFotoUrl } from './menu-utils'
 
 interface MenuFormModalProps {
   open: boolean
@@ -254,7 +255,9 @@ export function MenuFormModal({
     try {
       setIsUploading(true)
       const res = await katalogApi.uploadFoto(file, 'menu')
-      const finalUrl = res.url || res.path
+      // #545: simpan `path` (relatif) lebih dulu agar gambar tetap lewat
+      // /api/storage/file; `url` absolut melewati isolasi tenant.
+      const finalUrl = pilihFotoUrl(res)
       form.setValue('fotoUrl', finalUrl, { shouldValidate: true })
       toast.success('Foto produk berhasil diunggah')
     } catch (err: unknown) {

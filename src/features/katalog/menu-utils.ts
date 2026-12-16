@@ -179,6 +179,22 @@ export function mergeKategoriMenuCounts(
 }
 
 /**
+ * Pilih nilai yang disimpan ke `fotoUrl` setelah unggah (#545).
+ *
+ * `path` (relatif, mis. `sekolah-1/menu/<uuid>.png`) dipilih lebih dulu supaya
+ * gambar selalu dirender lewat `/api/storage/file` — satu-satunya penegak
+ * isolasi tenant. `url` absolut (hasil `MINIO_URL_FINAL`) hanya dipakai bila
+ * `path` kosong; URL itu melewati endpoint di atas dan hanya berfungsi bila
+ * bucket public-read.
+ */
+export function pilihFotoUrl(res: {
+  path?: string | null
+  url?: string | null
+}): string {
+  return res.path?.trim() || res.url?.trim() || ''
+}
+
+/**
  * Mengembalikan pesan penolakan bila kategori masih memiliki menu terkait,
  * atau null jika kategori memenuhi syarat untuk dihapus.
  */

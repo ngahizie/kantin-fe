@@ -14,6 +14,7 @@ import {
   getKategoriDeleteBlockedReason,
   matchesMenuSearchQuery,
   mergeKategoriMenuCounts,
+  pilihFotoUrl,
   shouldPauseMenuAutoRefresh,
   sortCategoriesNewestFirst,
   sortMenusNewestFirst,
@@ -718,5 +719,45 @@ describe('Resolusi URL Foto Produk & Upload Foto', () => {
     expect(res.url).toBeTruthy()
     // Pastikan bukan lagi hardcoded foto mangkuk salad bila file dikirim
     expect(res.url).not.toBe('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400')
+  })
+})
+
+describe('pilihFotoUrl — path lebih dulu dari url (#545)', () => {
+  it('memilih path saat path dan url sama-sama ada', () => {
+    const res = {
+      path: 'sekolah-1/menu/abc.png',
+      url: 'http://localhost:9000/kantin/sekolah-1/menu/abc.png',
+    }
+    expect(pilihFotoUrl(res)).toBe('sekolah-1/menu/abc.png')
+  })
+
+  it('memilih path sehingga render tetap lewat /api/storage/file', () => {
+    const res = {
+      path: 'sekolah-1/menu/abc.png',
+      url: 'https://cdn.example.com/kantin/sekolah-1/menu/abc.png',
+    }
+    expect(katalogApi.getImageUrl(pilihFotoUrl(res))).toBe(
+      `/api/storage/file?path=${encodeURIComponent('sekolah-1/menu/abc.png')}`
+    )
+  })
+
+  it('jatuh ke url bila path kosong', () => {
+    expect(
+      pilihFotoUrl({ path: '', url: 'https://cdn.example.com/kantin/a.png' })
+    ).toBe('https://cdn.example.com/kantin/a.png')
+    expect(
+      pilihFotoUrl({ path: '   ', url: 'https://cdn.example.com/kantin/a.png' })
+    ).toBe('https://cdn.example.com/kantin/a.png')
+  })
+
+  it('mengembalikan string kosong bila keduanya tidak ada', () => {
+    expect(pilihFotoUrl({})).toBe('')
+    expect(pilihFotoUrl({ path: null, url: null })).toBe('')
+  })
+
+  it('memangkas spasi di sekitar path', () => {
+    expect(pilihFotoUrl({ path: '  sekolah-1/menu/abc.png  ' })).toBe(
+      'sekolah-1/menu/abc.png'
+    )
   })
 })
