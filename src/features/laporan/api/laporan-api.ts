@@ -36,8 +36,7 @@ const EXPORT_REQUEST_TIMEOUT_MS = 45000
 const EXPORT_TIMEOUT_MESSAGE =
   'Ekspor laporan melebihi batas waktu. Silakan persempit rentang tanggal atau ulangi.'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapBarisKerugianStok(item: any, idx: number): BarisKerugianStok {
+function mapBarisKerugianStok(item: Record<string, unknown>, idx: number): BarisKerugianStok {
   const qty = Number(item.qty ?? item.totalQty ?? item.total_qty ?? 0)
   const hppSnapshot = Number(item.hppSnapshot ?? item.hpp_snapshot ?? 0)
   return {
@@ -601,8 +600,7 @@ export const laporanApi = {
       Math.max(1, Math.floor(params?.ukuran ?? MAX_KERUGIAN_STOK_PAGE_SIZE))
     )
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await apiClient.get<ApiResponse<any[]>>(
+    const res = await apiClient.get<ApiResponse<Record<string, unknown>[]>>(
       '/api/laporan/kerugian-stok',
       {
         params: {

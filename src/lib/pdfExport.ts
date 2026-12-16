@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Utility Ekspor Data ke Format Dokumen PDF (.pdf)
  * Modul Laporan SKOOLIA Kantin Cashless
@@ -14,21 +13,21 @@ import { getSchoolProfile, stripKantinSkoolia, SCHOOL_LOGO_BASE64 } from './expo
 
 export { stripKantinSkoolia } from './export-helpers'
 
-export interface PdfColumn<T = any> {
+export interface PdfColumn<T = Record<string, unknown>> {
   header: string
   key?: keyof T | string
   formatter?: (val: unknown, row: T, rowIndex: number) => string | number | boolean | null | undefined
   align?: 'left' | 'center' | 'right'
 }
 
-export interface PdfTableSection<T = any> {
+export interface PdfTableSection<T = Record<string, unknown>> {
   sectionTitle?: string
   columns: PdfColumn<T>[]
   data: T[]
   summaryRow?: Record<string, string | number | null | undefined>
 }
 
-interface ExportTablePdfOptions<T = any> {
+interface ExportTablePdfOptions<T = Record<string, unknown>> {
   filename: string
   title?: string
   subtitle?: string
@@ -50,7 +49,7 @@ interface MultiSectionPdfExportOptions {
   schoolAddress?: string
   schoolLogoBase64?: string
   metadata?: Record<string, string | number | undefined | null>
-  sections: PdfTableSection<any>[]
+  sections: PdfTableSection[]
   orientation?: 'portrait' | 'landscape'
 }
 
@@ -301,7 +300,7 @@ function finalizePdfDownload(doc: jsPDF, filename: string) {
 /**
  * Mengekspor satu tabel data ke dokumen PDF (.pdf)
  */
-export function exportTableToPdf<T = any>(options: ExportTablePdfOptions<T>) {
+export function exportTableToPdf<T = Record<string, unknown>>(options: ExportTablePdfOptions<T>) {
   // Jika orientasi tidak diset eksplisit, pilih landscape otomatis jika kolom > 6
   const orientation =
     options.orientation || (options.columns.length > 6 ? 'landscape' : 'portrait')
@@ -502,7 +501,7 @@ export function exportMultiSectionPdf(options: MultiSectionPdfExportOptions) {
     autoTable(doc, autoTableConfig)
 
     // Dapatkan posisi akhir tabel
-    const lastTable = (doc as any).lastAutoTable
+    const lastTable = (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable
     if (lastTable && lastTable.finalY) {
       currentY = lastTable.finalY + 8
     } else {
