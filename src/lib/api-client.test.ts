@@ -18,6 +18,7 @@ import { API_ACTIVITY_EVENT } from './idle-timeout'
 import { SERVICE_UNAVAILABLE_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './validation-error'
 import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { ROLE_CONFIGS, useRoleStore } from '@/stores/use-role-store'
+import { queryClient } from '@/lib/query-client'
 
 function invokeResponseErrorInterceptor(error: AxiosError): Promise<never> {
   const handlers = (
@@ -212,5 +213,21 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
     await expect(invokeResponseErrorInterceptor(followUp401)).rejects.toBe(followUp401)
     expect(useIdleDialogStore.getState().open).toBe(true)
     expect(toastMocks.error).not.toHaveBeenCalled()
+  })
+
+  it('membersihkan cache react-query saat menerima respons 401 (#328)', async () => {
+    queryClient.setQueryData(['kasir', 'menu'], [{ id: 1, nama: 'Nasi Goreng' }])
+    expect(queryClient.getQueryData(['kasir', 'menu'])).toHaveLength(1)
+
+    const err401 = new AxiosError('Unauthorized')
+    err401.config = { url: '/api/katalog/menu', silent: true } as InternalAxiosRequestConfig
+    err401.response = {
+      status: 401,
+      data: { message: 'Token kedaluwarsa' },
+    } as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(err401)).rejects.toBe(err401)
+    expect(queryClient.getQueryData(['kasir', 'menu'])).toBeUndefined()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
   })
 })

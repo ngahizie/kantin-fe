@@ -3,6 +3,7 @@ import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
 import apiClient from '@/lib/api-client'
+import { queryClient } from '@/lib/query-client'
 import {
   clearSharedIdleActivityAt,
   DEFAULT_IDLE_TIMEOUT_SECONDS,
@@ -177,6 +178,8 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         syncRoleStoreFromUser(null)
         // Kosongkan keranjang saat pengguna keluar / reset auth (issue #143)
         useCartStore.getState().clearCart()
+        // Bersihkan cache react-query agar data sesi sebelumnya tidak tersisa di memori (issue #328)
+        queryClient.clear()
         set((state) => ({
           ...state,
           auth: { ...state.auth, user: null, accessToken: '' },

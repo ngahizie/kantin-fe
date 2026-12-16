@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 
 import { getCookie, removeCookie } from '@/lib/cookies'
 import { clearStoredAuthUser } from '@/lib/auth-storage'
+import { queryClient } from '@/lib/query-client'
 import {
   API_ACTIVITY_EVENT,
   isIdleTimeoutErrorMessage,
@@ -179,8 +180,9 @@ apiClient.interceptors.response.use(
         useIdleDialogStore.getState().openDialog(holderName, roleLabel)
       }
 
-      // Token expired atau unauthenticated - bersihkan auth & keranjang kasir (issue #143)
+      // Token expired atau unauthenticated - bersihkan auth, cache query, & keranjang kasir (issue #143, #328)
       useCartStore.getState().clearCart()
+      queryClient.clear()
       localStorage.removeItem('kantin_token')
       clearStoredAuthUser()
       sessionStorage.removeItem('kantin_token')

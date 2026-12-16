@@ -402,4 +402,43 @@ describe('useAuthStore', () => {
 
     getSpy.mockRestore()
   })
+
+  it('membersihkan cache react-query saat auth.reset() dipanggil sehingga query lama tidak memakai data sesi sebelumnya (#328)', async () => {
+    const useAuthStore = await importAuthStore()
+    const { queryClient } = await import('@/lib/query-client')
+
+    queryClient.setQueryData(['siswa', 'saldo'], { saldo: 50000 })
+    expect(queryClient.getQueryData(['siswa', 'saldo'])).toEqual({ saldo: 50000 })
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(1)
+
+    useAuthStore.getState().auth.reset()
+
+    expect(queryClient.getQueryData(['siswa', 'saldo'])).toBeUndefined()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+
+    const fetcher = vi.fn().mockResolvedValueOnce({ saldo: 0 })
+    const freshData = await queryClient.fetchQuery({
+      queryKey: ['siswa', 'saldo'],
+      queryFn: fetcher,
+      staleTime: 10_000,
+    })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(freshData).toEqual({ saldo: 0 })
+  })
+
+  it('membersihkan cache react-query saat auth.signOut() dipanggil (#328)', async () => {
+    const useAuthStore = await importAuthStore()
+    const { queryClient } = await import('@/lib/query-client')
+
+    useAuthStore.getState().auth.setAccessToken('active-token')
+    queryClient.setQueryData(['auth', 'me'], { userId: '1' })
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ status: 200 })
+
+    await useAuthStore.getState().auth.signOut()
+
+    expect(queryClient.getQueryData(['auth', 'me'])).toBeUndefined()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+
+    postSpy.mockRestore()
+  })
 })
