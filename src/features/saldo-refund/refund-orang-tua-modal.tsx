@@ -34,6 +34,12 @@ import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { saldoRefundApi } from './api/saldo-refund-api'
 import { formatRupiah, formatDateIso } from '@/lib/formatters'
+import {
+  getErrorMessage,
+  getHttpStatus,
+  getRateLimitMessage,
+  isRateLimitError,
+} from '@/lib/validation-error'
 import type { SiswaNonaktif } from '@/types/kantin'
 import type { RefundSlipData } from './types'
 
@@ -159,9 +165,16 @@ function RefundOrangTuaFormContent({
       }
       setBuktiUrl(uploadedUrl)
       toast.success('Bukti transaksi berhasil diunggah')
-    } catch {
+    } catch (err: unknown) {
       e.target.value = ''
-      toast.error('Gagal mengunggah bukti transaksi')
+      const fallbackMsg = 'Gagal mengunggah bukti transaksi'
+      const status = getHttpStatus(err)
+      const uploadErrMsg = isRateLimitError(err)
+        ? getRateLimitMessage(err)
+        : status && status >= 500
+          ? fallbackMsg
+          : getErrorMessage(err, fallbackMsg)
+      toast.error(uploadErrMsg)
     } finally {
       setIsUploading(false)
     }
@@ -253,9 +266,13 @@ function RefundOrangTuaFormContent({
       onOpenChange(false)
       onRefundSuccess(siswa.siswa_id, slipData)
     } catch (err: unknown) {
-      const errorMsg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Gagal memproses refund siswa. Silakan coba kembali.'
+      const fallbackMsg = 'Gagal memproses refund siswa. Silakan coba kembali.'
+      const status = getHttpStatus(err)
+      const errorMsg = isRateLimitError(err)
+        ? getRateLimitMessage(err)
+        : status && status >= 500
+          ? fallbackMsg
+          : getErrorMessage(err, fallbackMsg)
       toast.error(errorMsg)
     } finally {
       setIsSubmitting(false)

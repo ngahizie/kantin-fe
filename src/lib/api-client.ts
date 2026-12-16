@@ -28,6 +28,7 @@ import {
 } from '@/lib/idle-timeout'
 import {
   extractValidationMessage,
+  getRateLimitMessage,
   isTimeoutError,
   SERVICE_UNAVAILABLE_MESSAGE,
   TIMEOUT_ERROR_MESSAGE,
@@ -202,6 +203,13 @@ apiClient.interceptors.response.use(
     } else if (status === 403) {
       if (!isSilent && !skipForbiddenToast) {
         toast.error('Anda tidak memiliki hak akses untuk aksi ini')
+      }
+    } else if (status === 429) {
+      const isAuthLoginRequest = Boolean(
+        error.config?.url?.includes('/auth/login')
+      )
+      if (!isSilent && !isAuthLoginRequest) {
+        toast.warning(getRateLimitMessage(error))
       }
     } else if (status === 503) {
       // Kontrak BE #449: 503 berarti server/DB sibuk sementara dan transaksi idempoten aman diulang.

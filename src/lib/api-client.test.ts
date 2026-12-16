@@ -230,4 +230,31 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
     expect(queryClient.getQueryData(['kasir', 'menu'])).toBeUndefined()
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
   })
+
+  it('menampilkan toast warning ramah dengan Retry-After pada HTTP 429 non-login', async () => {
+    const rateErr = new AxiosError('Too Many Requests')
+    rateErr.config = { url: '/api/stok/batch' } as InternalAxiosRequestConfig
+    rateErr.response = {
+      status: 429,
+      headers: { 'Retry-After': '25' },
+      data: { message: 'Terlalu banyak permintaan, coba lagi dalam 25 detik' },
+    } as unknown as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(rateErr)).rejects.toBe(rateErr)
+    expect(toastMocks.warning).toHaveBeenCalledWith(
+      'Terlalu banyak permintaan, coba lagi dalam 25 detik'
+    )
+
+    toastMocks.warning.mockClear()
+    const loginRateErr = new AxiosError('Too Many Requests')
+    loginRateErr.config = { url: '/api/v1/auth/login' } as InternalAxiosRequestConfig
+    loginRateErr.response = {
+      status: 429,
+      headers: { 'Retry-After': '30' },
+      data: { message: 'Too Many Requests' },
+    } as unknown as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(loginRateErr)).rejects.toBe(loginRateErr)
+    expect(toastMocks.warning).not.toHaveBeenCalled()
+  })
 })

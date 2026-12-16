@@ -269,6 +269,40 @@ describe('SEC-TOPUP-01: Route Guard /tu/topup/ Security', () => {
       expect(sanitizeTopupErrorMessage(err)).toBe(
         'Transaksi pengisian saldo dengan nomor bukti ini sudah pernah diproses.'
       )
+
+      const maxLimitErr = {
+        response: {
+          status: 409,
+          data: {
+            message:
+              'Mutasi ditolak: saldo akan melebihi batas maksimum Rp1000000 (saldo sekarang Rp950000)',
+          },
+        },
+      }
+      expect(sanitizeTopupErrorMessage(maxLimitErr)).toBe(
+        'Mutasi ditolak: saldo akan melebihi batas maksimum Rp1000000 (saldo sekarang Rp950000)'
+      )
+
+      const dbLeak409 = {
+        response: {
+          status: 409,
+          data: { message: 'duplicate key value violates unique constraint' },
+        },
+      }
+      expect(sanitizeTopupErrorMessage(dbLeak409)).toBe(
+        'Transaksi pengisian saldo dengan nomor bukti ini sudah pernah diproses.'
+      )
+
+      const rateLimitErr = {
+        response: {
+          status: 429,
+          headers: { 'Retry-After': '60' },
+          data: { message: 'Too Many Requests' },
+        },
+      }
+      expect(sanitizeTopupErrorMessage(rateLimitErr)).toBe(
+        'Terlalu banyak permintaan, coba lagi dalam 60 detik.'
+      )
     })
 
     it('menyembunyikan detail sensitif query SQL, Hibernate, dan stack trace internal', () => {

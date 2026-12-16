@@ -220,4 +220,61 @@ describe('Kasir POS HTTP 503 & Retry Idempoten (Sync BE #449 / FE #227)', () => 
     await expect.element(page.getByText(/tap RFID/i)).not.toBeInTheDocument()
     await expect.element(page.getByText(/UID Terbaca:/i)).not.toBeInTheDocument()
   })
+
+  it('memperlakukan HTTP 429 sebagai error transient dengan tombol Coba Lagi dan idempotencyKey yang sama', async () => {
+    setupBasePosMocks()
+
+    const rateErr = new AxiosError('Too Many Requests')
+    rateErr.response = {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': '60' },
+      config: {} as AxiosResponse['config'],
+      data: {
+        message: 'Terlalu banyak permintaan, coba lagi dalam 60 detik',
+      },
+    } as unknown as AxiosResponse
+
+    const tapSpy = vi
+      .spyOn(kasirApi, 'prosesTap')
+      .mockRejectedValueOnce(rateErr)
+      .mockResolvedValueOnce({
+        transaksi_id: 909,
+        transaksiId: 909,
+        nomorStruk: 'TRX-429-OK',
+        total: 12000,
+        waktu: '2026-12-16T00:25:00Z',
+        metodeBayar: 'TUNAI',
+        uangDiterima: 15000,
+        kembalian: 3000,
+        pembeli: { nama: 'Tamu (tunai)', kelas: '-', sisa_saldo: null, saldoSisa: null },
+      })
+
+    useCartStore.getState().addItem(mockMenu, 1)
+
+    const screen = await render(<KasirPosPage />)
+    await expect.element(screen.getByText('Nasi Goreng Spesial').first()).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: /Tunai/i }))
+    await userEvent.fill(screen.getByLabelText(/Uang Diterima/i), '15000')
+    await userEvent.click(screen.getByRole('button', { name: /Bayar Tunai/i }))
+
+    await expect
+      .element(page.getByRole('heading', { name: 'Terlalu Banyak Permintaan' }))
+      .toBeInTheDocument()
+    await expect
+      .element(page.getByText('Terlalu banyak permintaan, coba lagi dalam 60 detik'))
+      .toBeInTheDocument()
+
+    const retryBtn = page.getByRole('button', { name: /Coba Lagi/i })
+    await expect.element(retryBtn).toBeInTheDocument()
+    await userEvent.click(retryBtn)
+
+    await vi.waitFor(() => {
+      expect(tapSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(tapSpy.mock.calls[0][0].idempotencyKey).toBe(
+      tapSpy.mock.calls[1][0].idempotencyKey
+    )
+  })
 })
