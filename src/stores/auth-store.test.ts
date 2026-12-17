@@ -441,4 +441,52 @@ describe('useAuthStore', () => {
 
     postSpy.mockRestore()
   })
+
+  it('isAuthenticated mendeteksi JWT Base64URL kedaluwarsa yang mengandung - dan _ serta menolak payload rusak', async () => {
+    const useAuthStore = await importAuthStore()
+    const expPast = Math.floor(Date.now() / 1000) - 3600
+    // Payload dengan karakter yang menghasilkan '+' dan '/' pada Base64 standar -> '-' dan '_' pada Base64URL
+    const rawJson = JSON.stringify({
+      exp: expPast,
+      sub: 'user??>>??>>',
+      note: '~~~???~~~',
+    })
+    const base64UrlPayload = btoa(rawJson)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '')
+    expect(base64UrlPayload).toMatch(/[-_]/)
+
+    useAuthStore.getState().auth.setAccessToken(`header.${base64UrlPayload}.sig`)
+    expect(useAuthStore.getState().auth.isAuthenticated()).toBe(false)
+
+    // Payload 3-segmen yang rusak juga harus ditolak (false), bukan dianggap valid
+    useAuthStore.getState().auth.setAccessToken('header.!!!bukan-base64!!!.sig')
+    expect(useAuthStore.getState().auth.isAuthenticated()).toBe(false)
+  })
+
+  it('verifySession mempertahankan sesi lokal pada error sementara (503/500/429) dan mereset auth pada 403 agar tidak loop redirect', async () => {
+    const useAuthStore = await importAuthStore()
+    const expFuture = Math.floor(Date.now() / 1000) + 3600
+    const validJwt = `header.${btoa(JSON.stringify({ exp: expFuture }))}.sig`
+
+    // 503 sementara: tetap izinkan sesi lokal, tidak mereset token
+    useAuthStore.getState().auth.setAccessToken(validJwt)
+    useAuthStore.getState().auth.setUser({ ...sampleUser })
+    const get503Spy = vi.spyOn(apiClient, 'get').mockRejectedValueOnce({
+      response: { status: 503, data: { message: 'DB sibuk' } },
+    })
+    expect(await useAuthStore.getState().auth.verifySession()).toBe(true)
+    expect(useAuthStore.getState().auth.accessToken).toBe(validJwt)
+    get503Spy.mockRestore()
+
+    // 403: reset auth agar /sign-in tidak memantulkan balik ke rute terproteksi
+    const get403Spy = vi.spyOn(apiClient, 'get').mockRejectedValueOnce({
+      response: { status: 403, data: { message: 'Forbidden' } },
+    })
+    expect(await useAuthStore.getState().auth.verifySession()).toBe(false)
+    expect(useAuthStore.getState().auth.accessToken).toBe('')
+    expect(useAuthStore.getState().auth.user).toBeNull()
+    get403Spy.mockRestore()
+  })
 })

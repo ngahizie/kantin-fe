@@ -62,7 +62,14 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
       }
     }
 
-    const safeQty = Math.max(1, qty)
+    if (!Number.isFinite(qty)) {
+      return {
+        success: false,
+        reason: 'Jumlah item tidak valid',
+      }
+    }
+
+    const safeQty = Math.max(1, Math.floor(qty))
     const currentItems = get().items
     const existingIndex = currentItems.findIndex(
       (item) => item.menu.id === menu.id
@@ -81,10 +88,11 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
             reason: `Jumlah maksimal tercapai (${availableStock} ${menu.satuan})`,
           }
         }
-        // Pasang di batas stok
+        // Pasang di batas stok dan perbarui snapshot menu (harga/stok terbaru)
         const updatedItems = [...currentItems]
         updatedItems[existingIndex] = {
           ...existingItem,
+          menu,
           qty: availableStock,
           subtotal: Math.round(availableStock * menu.hargaJual),
         }
@@ -95,6 +103,7 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
       const updatedItems = [...currentItems]
       updatedItems[existingIndex] = {
         ...existingItem,
+        menu,
         qty: newQty,
         subtotal: Math.round(newQty * menu.hargaJual),
         ...(isMarked ? { jualMelebihiCatatan: true } : {}),
@@ -132,24 +141,30 @@ export const useCartStore = create<CartStoreState>((set, get) => ({
     }
 
     set((state) => {
-      const updated = state.items.map((item) => {
-        if (item.menu.id === menuId) {
-          const maxStock = item.menu.stokBerjalan ?? 0
-          const allowExceed =
-            Boolean(options?.allowExceedStock) || Boolean(item.jualMelebihiCatatan)
-          const finalQty = allowExceed
-            ? Math.max(1, safeQty)
-            : Math.min(Math.max(1, safeQty), maxStock)
-          const exceedsStock = maxStock <= 0 || finalQty > maxStock
-          return {
-            ...item,
-            qty: finalQty,
-            subtotal: Math.round(finalQty * item.menu.hargaJual),
-            jualMelebihiCatatan: allowExceed ? exceedsStock : false,
-          }
+      const updated: CartItem[] = []
+      for (const item of state.items) {
+        if (item.menu.id !== menuId) {
+          updated.push(item)
+          continue
         }
-        return item
-      })
+        const maxStock = item.menu.stokBerjalan ?? 0
+        const allowExceed =
+          Boolean(options?.allowExceedStock) || Boolean(item.jualMelebihiCatatan)
+        if (!allowExceed && maxStock <= 0) {
+          // Jangan pernah hasilkan qty/subtotal negatif saat stok <= 0 tanpa override
+          continue
+        }
+        const finalQty = allowExceed
+          ? Math.max(1, safeQty)
+          : Math.min(Math.max(1, safeQty), maxStock)
+        const exceedsStock = maxStock <= 0 || finalQty > maxStock
+        updated.push({
+          ...item,
+          qty: finalQty,
+          subtotal: Math.round(finalQty * item.menu.hargaJual),
+          jualMelebihiCatatan: allowExceed ? exceedsStock : false,
+        })
+      }
       return { items: updated }
     })
   },
