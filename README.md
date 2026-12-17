@@ -1,6 +1,8 @@
 # Kantin Cashless - Frontend (kantin-fe)
 
-Aplikasi antarmuka web untuk sistem transaksi non-tunai kantin sekolah berbasis kartu RFID. Aplikasi ini berkomunikasi dengan backend pencatatan transaksi (`kantin-be`) dan layanan otentikasi identitas staf (`admin-be`).
+Aplikasi antarmuka web untuk sistem transaksi non-tunai kantin sekolah berbasis kartu RFID. Aplikasi ini berkomunikasi hanya dengan backend `kantin-be`.
+
+> **Catatan otentikasi (ADR-0002):** identitas staf berasal dari JWT RS256 terbitan `admin-be` yang diverifikasi oleh `kantin-be`; `kantin-be` tidak punya login produksi sendiri. Endpoint `POST /api/v1/auth/login` yang dipanggil FE saat pengembangan hanya shim lokal (profil `local`). Alur login produksi FE ke `admin-be` belum diimplementasikan di repo ini dan perlu dikoordinasikan dengan tim FE.
 
 ---
 
