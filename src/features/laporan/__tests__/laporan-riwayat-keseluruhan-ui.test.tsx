@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { toast } from 'sonner'
+import { useAuthStore } from '@/stores/auth-store'
 import { laporanApi } from '../api/laporan-api'
 import { LaporanRiwayatKeseluruhanPage } from '../laporan-riwayat-keseluruhan-page'
 
@@ -30,6 +31,7 @@ vi.mock('@/components/layout/main', () => ({
 describe('LaporanRiwayatKeseluruhanPage — Ekspor Excel via BE (#240)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    useAuthStore.getState().auth.reset()
   })
 
   function mockRiwayatData() {
@@ -104,5 +106,45 @@ describe('LaporanRiwayatKeseluruhanPage — Ekspor Excel via BE (#240)', () => {
       )
     })
     expect(successSpy).not.toHaveBeenCalled()
+  })
+
+  it('menyembunyikan tautan ke /laporan/riwayat-siswa untuk peran kepsek dan menampilkannya untuk bendahara', async () => {
+    useAuthStore.getState().auth.setUser({
+      userId: '7',
+      nama: 'Kepala Sekolah',
+      email: 'kepsek@skoolia.id',
+      username: 'kepsek10',
+      sekolahId: 10,
+      sekolahNama: 'PAUD SKOOLIA',
+      roles: ['ROLE_KEPSEK'],
+      currentRole: 'kepsek',
+    })
+    mockRiwayatData()
+
+    const kepsekScreen = await render(<LaporanRiwayatKeseluruhanPage />)
+    await expect.element(kepsekScreen.getByText('Raka Aditya')).toBeInTheDocument()
+    expect(kepsekScreen.container.textContent).not.toContain('Lihat Riwayat per Siswa')
+    expect(kepsekScreen.container.querySelector('a[href="/laporan/riwayat-siswa"]')).toBeNull()
+
+    await userEvent.click(kepsekScreen.getByRole('button', { name: /Struk/i }))
+    expect(document.body.textContent).not.toContain('Lihat Profil Siswa')
+    await kepsekScreen.unmount()
+
+    useAuthStore.getState().auth.setUser({
+      userId: '3',
+      nama: 'Bendahara',
+      email: 'bendahara@skoolia.id',
+      username: 'bendahara10',
+      sekolahId: 10,
+      sekolahNama: 'PAUD SKOOLIA',
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+    mockRiwayatData()
+
+    const bendaharaScreen = await render(<LaporanRiwayatKeseluruhanPage />)
+    await expect.element(bendaharaScreen.getByText('Raka Aditya')).toBeInTheDocument()
+    expect(bendaharaScreen.container.textContent).toContain('Lihat Riwayat per Siswa')
+    expect(bendaharaScreen.container.querySelectorAll('a[href="/laporan/riwayat-siswa"]').length).toBeGreaterThanOrEqual(2)
   })
 })

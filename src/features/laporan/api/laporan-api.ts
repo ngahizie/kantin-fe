@@ -1,5 +1,7 @@
 import apiClient from '@/lib/api-client'
 import { formatDateIso } from '@/lib/formatters'
+import { useAuthStore } from '@/stores/auth-store'
+import { useRoleStore } from '@/stores/use-role-store'
 import {
   isServiceUnavailableError,
   isTimeoutError,
@@ -169,6 +171,15 @@ async function fetchKatalogLookup(): Promise<{
     { kategoriId: number; kategoriNama: string }
   >()
   const kategoriJumlahMap = new Map<number, number>()
+  const { user, hasRole } = useAuthStore.getState().auth
+  const roleFromStore = useRoleStore.getState().currentRole
+  if (
+    (user || roleFromStore) &&
+    !hasRole(['admin', 'pengelola', 'tu', 'bendahara', 'kasir'])
+  ) {
+    // BE membatasi /api/katalog/menu & /api/katalog/kategori tanpa peran kepsek (mencegah spam HTTP 403)
+    return { menuKategoriMap, kategoriJumlahMap }
+  }
   const silentConfig = { silent: true, skipToast: true } as Record<
     string,
     unknown
