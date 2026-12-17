@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { setupMockAdapter } from '@/mocks/mock-adapter'
 import apiClient from '@/lib/api-client'
+import { useAuthStore } from '@/stores/auth-store'
 import { laporanApi } from '../api/laporan-api'
 import { stokApi } from '@/features/stok/api/stok-api'
 import { sanitizeFormulaCell } from '@/lib/export-helpers'
@@ -181,6 +182,80 @@ describe('Modul Laporan Terpadu SKOOLIA Kantin', () => {
         expect(kategoris).toEqual([])
       } finally {
         getSpy.mockRestore()
+      }
+    })
+
+    it('tidak memanggil GET /api/katalog/menu atau /api/katalog/kategori saat peran adalah kepsek', async () => {
+      useAuthStore.getState().auth.setUser({
+        userId: '7',
+        nama: 'Kepala Sekolah',
+        email: 'kepsek@skoolia.id',
+        username: 'kepsek10',
+        sekolahId: 10,
+        sekolahNama: 'PAUD SKOOLIA',
+        roles: ['ROLE_KEPSEK'],
+        currentRole: 'kepsek',
+      })
+      const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/api/laporan/penjualan/item') {
+          return {
+            data: {
+              code: 200,
+              status: 'SUCCESS',
+              data: [
+                {
+                  kunciId: 1,
+                  nama: 'Nasi Goreng',
+                  jumlahTransaksi: 3,
+                  jumlahItem: 5,
+                  penjualanBruto: 60000,
+                  nilaiRefund: 0,
+                  penjualanBersih: 60000,
+                  totalHpp: 40000,
+                  labaKotor: 20000,
+                  marginLabaPersen: 33.3,
+                },
+              ],
+            },
+          }
+        }
+        if (url === '/api/laporan/penjualan/kategori') {
+          return {
+            data: {
+              code: 200,
+              status: 'SUCCESS',
+              data: [
+                {
+                  kunciId: 1,
+                  nama: 'Makanan',
+                  jumlahTransaksi: 3,
+                  penjualanBruto: 60000,
+                  nilaiRefund: 0,
+                  penjualanBersih: 60000,
+                  totalHpp: 40000,
+                  labaKotor: 20000,
+                  marginLabaPersen: 33.3,
+                },
+              ],
+            },
+          }
+        }
+        throw new Error(`Unexpected GET ${url}`)
+      })
+
+      try {
+        const [items, kategoris] = await Promise.all([
+          laporanApi.getPenjualanPerItem(),
+          laporanApi.getPenjualanPerKategori(),
+        ])
+        expect(items).toHaveLength(1)
+        expect(kategoris).toHaveLength(1)
+        const calledUrls = getSpy.mock.calls.map((c) => c[0])
+        expect(calledUrls).not.toContain('/api/katalog/menu')
+        expect(calledUrls).not.toContain('/api/katalog/kategori')
+      } finally {
+        getSpy.mockRestore()
+        useAuthStore.getState().auth.reset()
       }
     })
 

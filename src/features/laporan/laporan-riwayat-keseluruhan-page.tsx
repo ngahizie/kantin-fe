@@ -53,6 +53,8 @@ import {
   isForbiddenError,
 } from './components'
 import { laporanApi } from './api/laporan-api'
+import { REPORT_URL_TO_JENIS_LAPORAN } from '@/components/layout/nav-utils'
+import { useAuthStore } from '@/stores/auth-store'
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
 import { useRoleStore } from '@/stores/use-role-store'
 import {
@@ -62,6 +64,21 @@ import {
 } from './types'
 
 export function LaporanRiwayatKeseluruhanPage() {
+  const authUser = useAuthStore((s) => s.auth.user)
+  const currentRole = useRoleStore((s) => s.currentRole)
+  const allowedReports = useRoleStore((s) => s.allowedReports)
+  const canAccessRiwayatSiswa = useMemo(() => {
+    void authUser
+    void currentRole
+    void allowedReports
+    return useAuthStore
+      .getState()
+      .auth.hasRole(
+        ['bendahara', 'tu', 'admin'],
+        [...REPORT_URL_TO_JENIS_LAPORAN['/laporan/riwayat-siswa']]
+      )
+  }, [authUser, currentRole, allowedReports])
+
   const namaKantin = usePengaturanStore((s) => s.pengaturan.namaKantin)
   const canteenName = useRoleStore((s) => s.canteenName)
   const storeName = (namaKantin || canteenName || 'Kantin SKOOLIA').trim()
@@ -458,17 +475,19 @@ export function LaporanRiwayatKeseluruhanPage() {
                   setDateFilterLabel(label)
                 }}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                asChild
-                className="gap-2 border-border/80 hover:bg-accent"
-              >
-                <Link to="/laporan/riwayat-siswa">
-                  <User className="h-4 w-4 text-primary" />
-                  <span>Lihat Riwayat per Siswa</span>
-                </Link>
-              </Button>
+              {canAccessRiwayatSiswa && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="gap-2 border-border/80 hover:bg-accent"
+                >
+                  <Link to="/laporan/riwayat-siswa">
+                    <User className="h-4 w-4 text-primary" />
+                    <span>Lihat Riwayat per Siswa</span>
+                  </Link>
+                </Button>
+              )}
               <LaporanExportButton
                 onExportExcel={handleExportExcel}
                 onExportPdf={handleExportPdf}
@@ -712,21 +731,23 @@ export function LaporanRiwayatKeseluruhanPage() {
                                 <Receipt className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                 <span>Struk</span>
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                asChild
-                                className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary font-medium"
-                                title="Lihat Detail Riwayat Siswa"
-                              >
-                                <Link
-                                  to="/laporan/riwayat-siswa"
-                                  search={{ siswaId: trx.siswaId }}
+                              {canAccessRiwayatSiswa && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  asChild
+                                  className="h-7 px-2 text-xs gap-1 text-primary hover:text-primary font-medium"
+                                  title="Lihat Detail Riwayat Siswa"
                                 >
-                                  <span>Detail</span>
-                                  <ArrowRight className="h-3.5 w-3.5" />
-                                </Link>
-                              </Button>
+                                  <Link
+                                    to="/laporan/riwayat-siswa"
+                                    search={{ siswaId: trx.siswaId }}
+                                  >
+                                    <span>Detail</span>
+                                    <ArrowRight className="h-3.5 w-3.5" />
+                                  </Link>
+                                </Button>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -920,20 +941,22 @@ export function LaporanRiwayatKeseluruhanPage() {
 
                 {/* Tombol Aksi */}
                 <div className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="h-8 gap-1.5 text-xs"
-                  >
-                    <Link
-                      to="/laporan/riwayat-siswa"
-                      search={{ siswaId: selectedTrxForReceipt.siswaId }}
+                  {canAccessRiwayatSiswa && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      asChild
+                      className="h-8 gap-1.5 text-xs"
                     >
-                      <User className="h-3.5 w-3.5" />
-                      <span>Lihat Profil Siswa</span>
-                    </Link>
-                  </Button>
+                      <Link
+                        to="/laporan/riwayat-siswa"
+                        search={{ siswaId: selectedTrxForReceipt.siswaId }}
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        <span>Lihat Profil Siswa</span>
+                      </Link>
+                    </Button>
+                  )}
                   <Button
                     variant="default"
                     size="sm"
