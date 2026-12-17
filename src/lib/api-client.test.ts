@@ -13,7 +13,10 @@ vi.mock('sonner', () => ({
   },
 }))
 
-import apiClient from './api-client'
+import apiClient, {
+  authRedirect,
+  resetUnauthorizedRedirectGuard,
+} from './api-client'
 import { API_ACTIVITY_EVENT } from './idle-timeout'
 import { SERVICE_UNAVAILABLE_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './validation-error'
 import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
@@ -256,5 +259,44 @@ describe('apiClient BE #449 alignment (timeout & HTTP 503)', () => {
 
     await expect(invokeResponseErrorInterceptor(loginRateErr)).rejects.toBe(loginRateErr)
     expect(toastMocks.warning).not.toHaveBeenCalled()
+  })
+
+  it('mereset state auth in-memory pada respons 401 meskipun request silent', async () => {
+    const { useAuthStore } = await import('@/stores/auth-store')
+    useAuthStore.getState().auth.setAccessToken('active-token-xyz')
+    expect(useAuthStore.getState().auth.accessToken).toBe('active-token-xyz')
+
+    const silent401 = new AxiosError('Unauthorized')
+    silent401.config = { url: '/api/pengaturan', silent: true } as InternalAxiosRequestConfig
+    silent401.response = {
+      status: 401,
+      data: { message: 'Token tidak valid' },
+    } as AxiosResponse
+
+    await expect(invokeResponseErrorInterceptor(silent401)).rejects.toBe(silent401)
+    expect(useAuthStore.getState().auth.accessToken).toBe('')
+    expect(useAuthStore.getState().auth.user).toBeNull()
+  })
+
+  it('hanya menampilkan 1 toast dan 1 redirect saat beberapa request non-silent gagal 401 bersamaan', async () => {
+    resetUnauthorizedRedirectGuard()
+    const redirectSpy = vi.spyOn(authRedirect, 'toSignIn').mockImplementation(() => {})
+    try {
+      const make401 = (url: string) => {
+        const err = new AxiosError('Unauthorized')
+        err.config = { url } as InternalAxiosRequestConfig
+        err.response = { status: 401, data: { message: 'Token dicabut' } } as AxiosResponse
+        return err
+      }
+
+      await expect(invokeResponseErrorInterceptor(make401('/api/menu'))).rejects.toBeDefined()
+      await expect(invokeResponseErrorInterceptor(make401('/api/stok'))).rejects.toBeDefined()
+
+      expect(toastMocks.error).toHaveBeenCalledTimes(1)
+      expect(redirectSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      redirectSpy.mockRestore()
+      resetUnauthorizedRedirectGuard()
+    }
   })
 })

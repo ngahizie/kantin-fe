@@ -198,4 +198,45 @@ describe('useCartStore', () => {
     expect(useCartStore.getState().kasirId).toBeNull()
     expect(useCartStore.getState().sesiKasirId).toBeNull()
   })
+
+  it('menghapus item alih-alih menghasilkan qty/subtotal negatif saat stokBerjalan <= 0 tanpa override', () => {
+    const negativeStockMenu: MenuItem = {
+      ...dummyMenu1,
+      id: 50,
+      stokBerjalan: -3,
+    }
+    useCartStore.getState().addItem(negativeStockMenu, 1, { jualMelebihiCatatan: true })
+    // Simulasikan item tanpa flag override lalu updateQty dipanggil
+    useCartStore.getState().markItemJualMelebihiCatatan(50, false)
+    useCartStore.getState().updateQty(50, 2)
+
+    expect(useCartStore.getState().items).toHaveLength(0)
+    expect(useCartStore.getState().totalHarga()).toBe(0)
+  })
+
+  it('memperbarui snapshot harga menu saat addItem dipanggil dengan harga baru', () => {
+    useCartStore.getState().addItem(dummyMenu1, 1)
+    expect(useCartStore.getState().totalHarga()).toBe(12000)
+
+    // Harga menu diperbarui dari 12.000 menjadi 15.000
+    const updatedMenu1: MenuItem = { ...dummyMenu1, hargaJual: 15000 }
+    useCartStore.getState().addItem(updatedMenu1, 1)
+    expect(useCartStore.getState().items[0].menu.hargaJual).toBe(15000)
+    expect(useCartStore.getState().totalHarga()).toBe(30000)
+
+    // Increment berikutnya harus tetap memakai harga baru (15.000), bukan harga lama (12.000)
+    useCartStore.getState().incrementQty(1)
+    expect(useCartStore.getState().totalHarga()).toBe(45000)
+  })
+
+  it('menolak qty NaN atau Infinity di addItem agar totalHarga tidak menjadi NaN', () => {
+    const resNaN = useCartStore.getState().addItem(dummyMenu1, Number.NaN)
+    expect(resNaN.success).toBe(false)
+
+    const resInf = useCartStore.getState().addItem(dummyMenu1, Number.POSITIVE_INFINITY)
+    expect(resInf.success).toBe(false)
+
+    expect(useCartStore.getState().items).toHaveLength(0)
+    expect(useCartStore.getState().totalHarga()).toBe(0)
+  })
 })

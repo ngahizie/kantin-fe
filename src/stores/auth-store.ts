@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { getCookie, setCookie, removeCookie } from '@/lib/cookies'
 import { useRoleStore, type UserRole } from '@/stores/use-role-store'
 import { useCartStore } from '@/stores/use-cart-store'
-import apiClient from '@/lib/api-client'
+import apiClient, { registerUnauthorizedResetHandler } from '@/lib/api-client'
 import { queryClient } from '@/lib/query-client'
 import {
   clearSharedIdleActivityAt,
@@ -288,20 +288,26 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 
             return true
           }
+          get().auth.reset()
           return false
         } catch (error: unknown) {
           const axiosErr = error as { response?: { status?: number } }
-          if (axiosErr?.response?.status === 401) {
+          const status = axiosErr?.response?.status
+          if (status === 401) {
             get().auth.reset()
             return false
           }
-          // Jika gagal karena offline/koneksi terputus dan tidak ada response dari server,
-          // biarkan pengguna tetap masuk jika token lokal masih sah (mendukung mode kasir offline)
-          if (!axiosErr?.response) {
+          // Jika gagal karena offline/jaringan atau error sementara server (5xx / 429),
+          // biarkan pengguna tetap masuk jika token lokal masih sah agar tidak memicu loop redirect /sign-in
+          if (!axiosErr?.response || status === 429 || (typeof status === 'number' && status >= 500)) {
             // eslint-disable-next-line no-console
-            console.warn('[Auth] Gagal memverifikasi sesi ke server (jaringan/offline), gunakan status lokal:', error)
+            console.warn(
+              '[Auth] Gagal memverifikasi sesi ke server (jaringan/gangguan sementara), gunakan status lokal:',
+              error
+            )
             return get().auth.isAuthenticated()
           }
+          get().auth.reset()
           return false
         }
       },
@@ -312,15 +318,20 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         try {
           const parts = token.split('.')
           if (parts.length === 3) {
-            // Cek masa berlaku JWT (exp claim)
-            const payload = JSON.parse(atob(parts[1]))
+            // Decode payload Base64URL (- -> +, _ -> /, padding =)
+            const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+            const padded = base64.padEnd(
+              base64.length + ((4 - (base64.length % 4)) % 4),
+              '='
+            )
+            const payload = JSON.parse(atob(padded))
             if (payload.exp && payload.exp * 1000 < Date.now()) {
               return false // Token kedaluwarsa
             }
           }
           return true
         } catch {
-          return true
+          return false
         }
       },
 
@@ -342,4 +353,8 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       },
     },
   }
+})
+
+registerUnauthorizedResetHandler(() => {
+  useAuthStore.getState().auth.reset()
 })

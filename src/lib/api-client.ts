@@ -42,6 +42,23 @@ import {
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8082'
 const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 
+let onUnauthorizedReset: (() => void) | null = null
+let isRedirecting401 = false
+
+export const authRedirect = {
+  toSignIn: () => {
+    window.location.href = '/sign-in'
+  },
+}
+
+export function registerUnauthorizedResetHandler(handler: () => void) {
+  onUnauthorizedReset = handler
+}
+
+export function resetUnauthorizedRedirectGuard() {
+  isRedirecting401 = false
+}
+
 function shouldSkipIdleActivity(config?: {
   silent?: boolean
   skipIdleActivity?: boolean
@@ -181,7 +198,8 @@ apiClient.interceptors.response.use(
         useIdleDialogStore.getState().openDialog(holderName, roleLabel)
       }
 
-      // Token expired atau unauthenticated - bersihkan auth, cache query, & keranjang kasir (issue #143, #328)
+      // Token expired atau unauthenticated - bersihkan auth (in-memory & storage), cache query, & keranjang kasir (issue #143, #328)
+      onUnauthorizedReset?.()
       useCartStore.getState().clearCart()
       queryClient.clear()
       localStorage.removeItem('kantin_token')
@@ -189,16 +207,18 @@ apiClient.interceptors.response.use(
       sessionStorage.removeItem('kantin_token')
       removeCookie('kantin_access_token')
 
-      // Untuk 401 non-idle (mis. token dicabut / JWT expired), langsung redirect seperti biasa
+      // Untuk 401 non-idle (mis. token dicabut / JWT expired), langsung redirect sekali saja
       // kecuali bila dialog idle timeout sedang terbuka agar popup tetap bertahan sampai diklik Masuk Kembali.
       if (
         !isIdleTimeout &&
         !isSilent &&
         !isOnAuthPage &&
-        !useIdleDialogStore.getState().open
+        !useIdleDialogStore.getState().open &&
+        !isRedirecting401
       ) {
+        isRedirecting401 = true
         toast.error('Sesi Anda telah berakhir, silakan login kembali')
-        window.location.href = '/sign-in'
+        authRedirect.toSignIn()
       }
     } else if (status === 403) {
       if (!isSilent && !skipForbiddenToast) {
