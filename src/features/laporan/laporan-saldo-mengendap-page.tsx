@@ -207,7 +207,7 @@ export function LaporanSaldoMengendapPage() {
               formatter: (v: unknown) => (v ? 'DIBLOKIR' : 'AKTIF'),
             },
           ],
-          data: filteredSiswa,
+          data: filteredSiswa.map((s) => ({ ...s })),
           summaryRow: {
             no: '',
             nis: '',

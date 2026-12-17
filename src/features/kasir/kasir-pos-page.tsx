@@ -1,157 +1,54 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import {
-  Search,
-  X,
-  ShoppingCart,
-  Layers,
-  Wallet,
-  AlertTriangle,
-  History,
-  Lock,
-  Clock,
-  Camera,
-} from 'lucide-react'
+import { ShoppingCart, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCartStore, type AddCartItemOptions } from '@/stores/use-cart-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useIdleDialogStore } from '@/stores/use-idle-dialog-store'
 import { usePengaturanStore } from '@/stores/use-pengaturan-store'
-import { formatRupiah, formatTimeString } from '@/lib/formatters'
-import {
-  getErrorMessage,
-  getHttpStatus,
-  getRateLimitMessage,
-  isRateLimitError,
-  isTimeoutError,
-  SERVICE_UNAVAILABLE_MESSAGE,
-  TIMEOUT_ERROR_MESSAGE,
-} from '@/lib/validation-error'
+import { formatRupiah } from '@/lib/formatters'
 import { subscribeKatalogChanges } from '@/lib/katalog-sync'
 import { useBeepAudio } from '@/hooks/use-beep-audio'
 import { useRfidScanner } from '@/hooks/use-rfid-scanner'
 import { useOnlineStatus } from '@/hooks/use-online-status'
 import { OfflineBanner } from '@/components/shared/offline-banner'
-import { BarcodeCameraDialog } from '@/components/shared/barcode-camera-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { katalogApi } from '@/features/katalog/api/katalog-api'
 import {
   findMenuByBarcodeExact,
   matchesMenuSearchQuery,
-  sortCategoriesNewestFirst,
 } from '@/features/katalog/menu-utils'
-import type { MenuItem, KategoriItem } from '@/features/katalog/types'
+import type { MenuItem } from '@/features/katalog/types'
 import {
   kasirApi,
   generateIdempotencyKey,
   type TapTransaksiData,
 } from './api/kasir-api'
-import { sanitizeKasirErrorMessage } from './kasir-error'
 import { logKasirAuditEvent } from './api/kasir-audit'
 import type {
-  SesiKasirData,
-  RekapSesiData,
-  TransaksiSesiItem,
   ReceiptData,
   ReceiptLineItem,
   MetodeBayarKasir,
 } from './types'
 import { evaluateCashPayment } from './cash-payment'
 import { CartSidebar } from './components/cart-sidebar'
-import { ManualRfidModal } from './components/manual-rfid-modal'
-import { CekSaldoModal } from './components/cek-saldo-modal'
 import { MenuGrid } from './components/menu-grid'
-import { StudentFeedbackModal } from './components/student-feedback-modal'
-import { ReceiptDialog } from './components/receipt-dialog'
+import { type TransactionErrorInfo } from './components/transaction-error-modal'
+import { KasirPosHeader } from './components/kasir-pos-header'
+import { KasirPosModals } from './components/kasir-pos-modals'
+import { useKasirPendingTaps } from './hooks/use-kasir-pending-taps'
+import { useKasirSession } from './hooks/use-kasir-session'
 import {
-  TransactionErrorModal,
-  type TransactionErrorInfo,
-} from './components/transaction-error-modal'
-import { SessionHistoryModal } from './components/session-history-modal'
-import { CloseSessionModal } from './components/close-session-modal'
-import { StokMinusConfirmDialog } from './components/stok-minus-confirm-dialog'
-import { PendingTapDialog } from './components/pending-tap-dialog'
-import {
-  addOwnedPendingTapId,
-  clearOwnedPendingTapIds,
-  getOwnedPendingTapIds,
-  isPendingTapOwnedByCurrentSession,
-  removeOwnedPendingTapId,
-  shouldAutoOpenPendingTap,
-} from './pending-tap-session'
-
-type PendingRetryTransaction =
-  | {
-      type: 'SALDO'
-      uid: string
-      alasanStokMinus?: string
-      idempotencyKey: string
-    }
-  | {
-      type: 'TUNAI'
-      uangDiterima: number
-      alasanStokMinus?: string
-      idempotencyKey: string
-    }
-
-function extractKasirTransactionError(
-  err: unknown,
-  defaultFallback: string,
-  uid?: string
-): TransactionErrorInfo {
-  const axiosErr = err as {
-    response?: {
-      status?: number
-      data?: { message?: string; kekurangan?: number }
-    }
-  }
-  const status = getHttpStatus(err)
-  const isTimeout = isTimeoutError(err)
-  const isRateLimited = isRateLimitError(err)
-  const isTransient = status === 503 || isTimeout || isRateLimited
-  const rawMsg = isTimeout
-    ? TIMEOUT_ERROR_MESSAGE
-    : isRateLimited
-      ? getRateLimitMessage(err)
-      : status === 503
-        ? axiosErr.response?.data?.message || SERVICE_UNAVAILABLE_MESSAGE
-        : axiosErr.response?.data?.message ||
-          (err instanceof Error ? err.message : '') ||
-          defaultFallback
-  const message = sanitizeKasirErrorMessage(
-    rawMsg,
-    isTransient ? SERVICE_UNAVAILABLE_MESSAGE : defaultFallback
-  )
-  return {
-    message,
-    kekurangan: axiosErr.response?.data?.kekurangan,
-    status,
-    isTransient,
-    ...(uid ? { uid } : {}),
-  }
-}
+  buildKasirReceiptData,
+  extractKasirTransactionError,
+  type PendingRetryTransaction,
+} from './kasir-pos-utils'
 
 export const KasirPosPage: React.FC = () => {
-  const [menus, setMenus] = useState<MenuItem[]>([])
-  const [kategoris, setKategoris] = useState<KategoriItem[]>([])
-  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedKategoriId, setSelectedKategoriId] = useState<number | null>(
     null
@@ -169,16 +66,8 @@ export const KasirPosPage: React.FC = () => {
 
   // Online Status & Sesi Kasir Harian
   const isOnline = useOnlineStatus()
-  const [sesi, setSesi] = useState<SesiKasirData | null>(null)
-  const [sessionClosedOverride, setSessionClosedOverride] = useState(false)
-  const [rekapSesi, setRekapSesi] = useState<RekapSesiData | null>(null)
-  const [transactions, setTransactions] = useState<TransaksiSesiItem[]>([])
-  const [isHistoryLoading, setIsHistoryLoading] = useState(false)
   const [historyModalOpen, setHistoryModalOpen] = useState(false)
   const [closeSessionModalOpen, setCloseSessionModalOpen] = useState(false)
-
-  const isSessionClosed =
-    sesi?.status === 'DITUTUP' || sessionClosedOverride
 
   // Modals & Transaksi state
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayarKasir>('SALDO')
@@ -200,19 +89,6 @@ export const KasirPosPage: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false)
   const processingLockRef = useRef(false)
   const tapCompletedRef = useRef(false)
-
-  // Pending Tap Confirmation (Mode Konfirmasi Manual BE, Issue #220)
-  const [pendingTaps, setPendingTaps] = useState<TapTransaksiData[]>([])
-  const [pendingTapDialogOpen, setPendingTapDialogOpen] = useState(false)
-  const [isPendingActionProcessing, setIsPendingActionProcessing] = useState(false)
-  const [pendingTapError, setPendingTapError] = useState<string | null>(null)
-  const [pendingCartSnapshots, setPendingCartSnapshots] = useState<
-    Record<number, ReceiptLineItem[]>
-  >({})
-  const pendingActionLockRef = useRef(false)
-  const hasAutoOpenedPendingRef = useRef(false)
-  const sesiIdRef = useRef<number | null>(null)
-
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const { items, addItem, getItemQty, totalItems, totalHarga, clearCart, setCartOwner } =
@@ -220,132 +96,41 @@ export const KasirPosPage: React.FC = () => {
   const { auth } = useAuthStore()
   const { playSuccess, playError } = useBeepAudio()
 
-  // Muat data sesi kasir harian & transaksi sesi
-  const loadSesiData = useCallback(async () => {
-    try {
-      setIsHistoryLoading(true)
-      let currentSesi = await kasirApi.getSesiAktif(
-        activeTitikKasirId ?? undefined
-      )
-      if (!currentSesi) {
-        try {
-          currentSesi = await kasirApi.bukaSesi(
-            activeTitikKasirId ?? undefined
-          )
-        } catch (openErr: unknown) {
-          const openMsg = getErrorMessage(openErr, '').toLowerCase()
-          if (openMsg.includes('sudah ditutup')) {
-            setSessionClosedOverride(true)
-            setSesi((prev) =>
-              prev ? { ...prev, status: 'DITUTUP' } : prev
-            )
-            return null
-          }
-          throw openErr
-        }
-      }
+  const loadPendingTapsRef = useRef<
+    (autoOpenIfPresent?: boolean, sesiIdOverride?: number | null) => Promise<void>
+  >(async () => {})
 
-      setSesi(currentSesi)
-      sesiIdRef.current = currentSesi?.id ?? null
-      setSessionClosedOverride(currentSesi?.status === 'DITUTUP')
-
-      if (currentSesi?.id) {
-        // Validasi dan set pemilik keranjang kasir (issue #143)
-        setCartOwner({
-          kasirId: auth.user?.userId,
-          sesiKasirId: currentSesi.id,
-          titikKasirId: activeTitikKasirId ?? undefined,
-        })
-        const [rekap, trxList] = await Promise.all([
-          kasirApi.getRekapSesi(currentSesi.id),
-          kasirApi.getRiwayatTransaksiSesi(currentSesi.id),
-        ])
-        setRekapSesi(rekap)
-        setTransactions(trxList)
-      }
-      return currentSesi
-    } catch {
-      // Gagal memuat sesi kasir
-      return null
-    } finally {
-      setIsHistoryLoading(false)
-    }
-  }, [activeTitikKasirId, auth.user, setCartOwner])
-
-  const handleSessionClosed = useCallback(
-    (closedSesi?: SesiKasirData) => {
-      // Kosongkan keranjang & penanda pending milik sesi saat sesi kasir ditutup
-      clearCart()
-      clearOwnedPendingTapIds()
-      setSessionClosedOverride(true)
-      if (closedSesi) {
-        setSesi((prev) => ({
-          ...prev,
-          ...closedSesi,
-          status: 'DITUTUP',
-        }))
-      } else {
-        setSesi((prev) => (prev ? { ...prev, status: 'DITUTUP' } : prev))
-      }
-      void loadSesiData()
-    },
-    [clearCart, loadSesiData]
-  )
-
-  // Muat data katalog menu & kategori serta pengaturan operasional
-  const loadKatalogData = useCallback(async () => {
-    try {
-      setLoading(true)
-      const [menuData, kategoriData] = await Promise.all([
-        katalogApi.getMenuList(undefined, true),
-        katalogApi.getKategoriList(true),
-        fetchPengaturan(),
-        fetchTitikKasir(true),
-      ])
-      setMenus(menuData)
-      setKategoris(sortCategoriesNewestFirst(kategoriData))
-    } catch {
-      toast.error('Gagal memuat katalog menu atau pengaturan POS')
-    } finally {
-      setLoading(false)
-    }
-  }, [fetchPengaturan, fetchTitikKasir])
-
-  // Muat daftar tap yang masih menunggu konfirmasi petugas (Issue #220 & #262)
-  const loadPendingTaps = useCallback(
-    async (autoOpenIfPresent = false, sesiIdOverride?: number | null) => {
-      try {
-        const list = await kasirApi.getTapMenunggu()
-        setPendingTaps(list)
-        if (!autoOpenIfPresent || hasAutoOpenedPendingRef.current) return
-
-        const currentSesiId =
-          sesiIdOverride !== undefined ? sesiIdOverride : sesiIdRef.current
-        const currentUserId = useAuthStore.getState().auth.user?.userId ?? null
-        const ownedPendingIds = getOwnedPendingTapIds(
-          currentUserId,
-          currentSesiId
-        )
-
-        const adaMilikSesiIni = list.some((tap) =>
-          shouldAutoOpenPendingTap(tap, {
-            ownedPendingIds,
-            currentSesiId,
-            currentUserId,
-          })
-        )
-
-        if (adaMilikSesiIni) {
-          hasAutoOpenedPendingRef.current = true
-          setPendingTapError(null)
-          setPendingTapDialogOpen(true)
-        }
-      } catch {
-        // Abaikan bila endpoint belum siap / offline
-      }
-    },
-    []
-  )
+  const {
+    menus,
+    kategoris,
+    loading,
+    sesi,
+    sesiIdRef,
+    isSessionClosed,
+    rekapSesi,
+    transactions,
+    isHistoryLoading,
+    loadSesiData,
+    handleSessionClosed,
+    loadKatalogData,
+  } = useKasirSession({
+    activeTitikKasirId,
+    userId: auth.user?.userId,
+    clearCart,
+    setCartOwner,
+    fetchPengaturan,
+    fetchTitikKasir,
+    isBackgroundSyncPaused:
+      isProcessing ||
+      studentModalOpen ||
+      receiptModalOpen ||
+      confirmManualOpen ||
+      stokMinusConfirmOpen ||
+      closeSessionModalOpen ||
+      historyModalOpen ||
+      cekSaldoOpen,
+    onSessionLoaded: (sesiId) => loadPendingTapsRef.current(true, sesiId),
+  })
 
   // Bangun payload struk dari hasil tap/konfirmasi yang sudah final
   const buildReceiptData = useCallback(
@@ -353,132 +138,52 @@ export const KasirPosPage: React.FC = () => {
       result: TapTransaksiData,
       snapshotItems: ReceiptLineItem[],
       fallbackMetode: MetodeBayarKasir = 'SALDO'
-    ): ReceiptData => {
-      const buyer = result.pembeli
-      const rawResult = result as TapTransaksiData & {
-        nama?: string
-        kelas?: string | null
-        nis?: string | null
-        fotoUrl?: string | null
-        saldoSisa?: number | null
-        nomorReferensi?: string | null
-      }
-      const activeTitik = getActiveTitikKasir()
-      const metode = result.metodeBayar ?? fallbackMetode
-
-      return {
-        transaksiId: Number(result.transaksiId || result.transaksi_id || 0),
-        nomorStruk: result.nomorStruk || rawResult.nomorReferensi || null,
-        waktu: result.waktu || new Date().toISOString(),
-        namaKantin: pengaturan.namaKantin || 'Kantin Sehat SKOOLIA',
-        titikKasir:
-          result.titikKasir ||
-          activeTitik?.nama ||
-          sesi?.titikKasirNama ||
-          null,
-        pembeliNama: buyer?.nama || rawResult.nama || 'Pembeli',
-        pembeliKelas: buyer?.kelas ?? rawResult.kelas ?? null,
-        pembeliNis: buyer?.nis ?? rawResult.nis ?? null,
-        pembeliFotoUrl:
-          buyer?.fotoUrl || buyer?.foto_url || rawResult.fotoUrl || null,
-        metodeBayar: metode,
-        uangDiterima: result.uangDiterima ?? null,
-        kembalian: result.kembalian ?? null,
-        items: snapshotItems,
-        namaItemFallback: result.namaItem,
-        total: Number(result.total ?? 0),
-        saldoSisa:
-          metode === 'TUNAI'
-            ? null
-            : Number(
-                buyer?.sisa_saldo ??
-                  buyer?.saldoSisa ??
-                  rawResult.saldoSisa ??
-                  0
-              ),
-      }
-    },
-    [getActiveTitikKasir, pengaturan.namaKantin, sesi?.titikKasirNama]
+    ): ReceiptData =>
+      buildKasirReceiptData({
+        result,
+        snapshotItems,
+        fallbackMetode,
+        namaKantin: pengaturan.namaKantin,
+        activeTitikNama: getActiveTitikKasir()?.nama,
+        sesi,
+      }),
+    [getActiveTitikKasir, pengaturan.namaKantin, sesi]
   )
 
-  useEffect(() => {
-    let isMounted = true
-    const init = async () => {
-      try {
-        const [menuData, kategoriData] = await Promise.all([
-          katalogApi.getMenuList(undefined, true),
-          katalogApi.getKategoriList(true),
-          fetchPengaturan(),
-          fetchTitikKasir(true),
-        ])
-        if (isMounted) {
-          setMenus(menuData)
-          setKategoris(sortCategoriesNewestFirst(kategoriData))
-          setLoading(false)
-        }
-        const loadedSesi = await loadSesiData()
-        await loadPendingTaps(true, loadedSesi?.id ?? null)
-      } catch {
-        if (isMounted) {
-          toast.error('Gagal memuat katalog menu atau pengaturan POS')
-          setLoading(false)
-        }
-      }
-    }
+  const handlePendingConfirmSuccess = useCallback(
+    (confirmed: TapTransaksiData, snapshotItems: ReceiptLineItem[]) => {
+      const nextReceipt = buildReceiptData(confirmed, snapshotItems, 'SALDO')
+      playSuccess()
+      tapCompletedRef.current = false
+      setReceiptModalOpen(false)
+      setReceiptData(nextReceipt)
+      setSuccessData(confirmed)
+      setStudentModalOpen(true)
+    },
+    [buildReceiptData, playSuccess]
+  )
 
-    init()
-    return () => {
-      isMounted = false
-    }
-  }, [fetchPengaturan, fetchTitikKasir, loadSesiData, loadPendingTaps])
-
-  // Auto-refresh katalog menu & pengaturan operasional setiap 10 detik di latar belakang
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      if (
-        useIdleDialogStore.getState().open ||
-        isProcessing ||
-        isPendingActionProcessing ||
-        pendingTapDialogOpen ||
-        studentModalOpen ||
-        receiptModalOpen ||
-        confirmManualOpen ||
-        stokMinusConfirmOpen ||
-        closeSessionModalOpen ||
-        historyModalOpen ||
-        cekSaldoOpen
-      ) {
-        return
-      }
-
-      try {
-        const [latestMenus] = await Promise.all([
-          katalogApi.getMenuList(undefined, true, {
-            silent: true,
-            skipIdleActivity: true,
-          }),
-          fetchPengaturan({ silent: true, skipIdleActivity: true }),
-        ])
-        setMenus(latestMenus)
-      } catch {
-        // Abaikan kegagalan background polling agar tidak mengganggu antarmuka kasir
-      }
-    }, 10000)
-
-    return () => clearInterval(timer)
-  }, [
-    isProcessing,
-    isPendingActionProcessing,
+  const {
+    pendingTaps,
     pendingTapDialogOpen,
-    studentModalOpen,
-    receiptModalOpen,
-    confirmManualOpen,
-    stokMinusConfirmOpen,
-    closeSessionModalOpen,
-    historyModalOpen,
-    cekSaldoOpen,
-    fetchPengaturan,
-  ])
+    setPendingTapDialogOpen,
+    isPendingActionProcessing,
+    pendingTapError,
+    setPendingTapError,
+    loadPendingTaps,
+    registerPendingTap,
+    handleConfirmPendingTap,
+    handleCancelPendingTap,
+  } = useKasirPendingTaps({
+    sesiIdRef,
+    items,
+    onConfirmSuccess: handlePendingConfirmSuccess,
+    onErrorAudio: playError,
+  })
+
+  useEffect(() => {
+    loadPendingTapsRef.current = loadPendingTaps
+  }, [loadPendingTaps])
 
   // Sinkronisasi otomatis saat ada pembaruan pengaturan kantin dari tab lain
   useEffect(() => {
@@ -678,17 +383,9 @@ export const KasirPosPage: React.FC = () => {
 
         // Mode Konfirmasi Manual (Issue #220): backend menyimpan tap sebagai pending & belum memotong saldo/stok
         if (result.menungguKonfirmasi && result.pendingId) {
-          const pId = result.pendingId
-          addOwnedPendingTapId(pId, auth.user?.userId, sesi?.id)
-          setPendingCartSnapshots((prev) => ({ ...prev, [pId]: snapshotItems }))
-          setPendingTaps((prev) => {
-            const filtered = prev.filter((item) => item.pendingId !== pId)
-            return [result, ...filtered]
-          })
-          setPendingTapError(null)
+          registerPendingTap(result, snapshotItems, auth.user?.userId, sesi?.id)
           setManualRfidOpen(false)
           setMobileCartOpen(false)
-          setPendingTapDialogOpen(true)
           toast.info('Tap menunggu konfirmasi petugas. Saldo dan stok belum dipotong.')
           return
         }
@@ -747,177 +444,11 @@ export const KasirPosPage: React.FC = () => {
       auth.user,
       sesi,
       confirmedAlasanStokMinus,
+      registerPendingTap,
       buildReceiptData,
       playSuccess,
       playError,
     ]
-  )
-
-  // Handler konfirmasi tap pending (Mode Konfirmasi Manual, Issue #220)
-  const handleConfirmPendingTap = useCallback(
-    async (pendingId: number) => {
-      if (pendingActionLockRef.current || isPendingActionProcessing) return
-      pendingActionLockRef.current = true
-      setIsPendingActionProcessing(true)
-      setPendingTapError(null)
-
-      try {
-        const confirmed = await kasirApi.konfirmasiTap(pendingId)
-        const snapshotItems =
-          pendingCartSnapshots[pendingId] ??
-          items.map((it) => ({
-            menuId: it.menu.id,
-            namaMenu: it.menu.nama,
-            qty: it.qty,
-            hargaSatuan: it.menu.hargaJual,
-            subtotal: it.subtotal,
-          }))
-
-        removeOwnedPendingTapId(pendingId)
-        setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
-        setPendingCartSnapshots((prev) => {
-          const next = { ...prev }
-          delete next[pendingId]
-          return next
-        })
-        setPendingTapDialogOpen(false)
-
-        const nextReceipt = buildReceiptData(confirmed, snapshotItems, 'SALDO')
-        playSuccess()
-        tapCompletedRef.current = false
-        setReceiptModalOpen(false)
-        setReceiptData(nextReceipt)
-        setSuccessData(confirmed)
-        setStudentModalOpen(true)
-        toast.success('Transaksi berhasil dikonfirmasi')
-      } catch (err: unknown) {
-        playError()
-        const axiosErr = err as {
-          response?: {
-            status?: number
-            data?: { message?: string }
-          }
-        }
-        const status = axiosErr.response?.status
-        const rawMsg =
-          axiosErr.response?.data?.message ||
-          (err instanceof Error ? err.message : '') ||
-          'Gagal mengonfirmasi transaksi'
-        const lowerMsg = rawMsg.toLowerCase()
-        const isStaleOrCancelled =
-          status === 404 ||
-          lowerMsg.includes('tidak ditemukan') ||
-          lowerMsg.includes('sudah dibatalkan') ||
-          lowerMsg.includes('kedaluwarsa')
-
-        const friendlyMsg = isStaleOrCancelled
-          ? 'Permintaan konfirmasi sudah dibatalkan, kedaluwarsa, atau tidak ditemukan.'
-          : sanitizeKasirErrorMessage(rawMsg, 'Gagal mengonfirmasi transaksi')
-
-        if (isStaleOrCancelled) {
-          removeOwnedPendingTapId(pendingId)
-          setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
-          setPendingCartSnapshots((prev) => {
-            const next = { ...prev }
-            delete next[pendingId]
-            return next
-          })
-          setPendingTapDialogOpen(false)
-          toast.error(friendlyMsg)
-          void loadPendingTaps(false)
-        } else {
-          setPendingTapError(friendlyMsg)
-          toast.error(friendlyMsg)
-        }
-      } finally {
-        pendingActionLockRef.current = false
-        setIsPendingActionProcessing(false)
-      }
-    },
-    [
-      isPendingActionProcessing,
-      pendingCartSnapshots,
-      items,
-      buildReceiptData,
-      playSuccess,
-      playError,
-      loadPendingTaps,
-    ]
-  )
-
-  // Handler batalkan tap pending (Mode Konfirmasi Manual, Issue #220)
-  const handleCancelPendingTap = useCallback(
-    async (pendingId: number) => {
-      if (pendingActionLockRef.current || isPendingActionProcessing) return
-      pendingActionLockRef.current = true
-      setIsPendingActionProcessing(true)
-      setPendingTapError(null)
-
-      try {
-        await kasirApi.batalTap(pendingId)
-        removeOwnedPendingTapId(pendingId)
-        setPendingTaps((prev) => {
-          const remaining = prev.filter((item) => item.pendingId !== pendingId)
-          if (remaining.length === 0) {
-            setPendingTapDialogOpen(false)
-          }
-          return remaining
-        })
-        setPendingCartSnapshots((prev) => {
-          const next = { ...prev }
-          delete next[pendingId]
-          return next
-        })
-        toast.info('Permintaan konfirmasi dibatalkan. Saldo siswa tetap utuh.')
-      } catch (err: unknown) {
-        playError()
-        const axiosErr = err as {
-          response?: {
-            status?: number
-            data?: { message?: string }
-          }
-        }
-        const status = axiosErr.response?.status
-        const rawMsg =
-          axiosErr.response?.data?.message ||
-          (err instanceof Error ? err.message : '') ||
-          'Gagal membatalkan permintaan konfirmasi'
-        const lowerMsg = rawMsg.toLowerCase()
-        const isStale =
-          status === 404 ||
-          status === 409 ||
-          lowerMsg.includes('tidak ditemukan') ||
-          lowerMsg.includes('sudah dikonfirmasi') ||
-          lowerMsg.includes('sudah dibatalkan')
-
-        const friendlyMsg = isStale
-          ? 'Permintaan konfirmasi sudah diproses, dibatalkan, atau kedaluwarsa.'
-          : sanitizeKasirErrorMessage(
-              rawMsg,
-              'Gagal membatalkan permintaan konfirmasi'
-            )
-
-        if (isStale) {
-          removeOwnedPendingTapId(pendingId)
-          setPendingTaps((prev) => prev.filter((item) => item.pendingId !== pendingId))
-          setPendingCartSnapshots((prev) => {
-            const next = { ...prev }
-            delete next[pendingId]
-            return next
-          })
-          setPendingTapDialogOpen(false)
-          toast.error(friendlyMsg)
-          void loadPendingTaps(false)
-        } else {
-          setPendingTapError(friendlyMsg)
-          toast.error(friendlyMsg)
-        }
-      } finally {
-        pendingActionLockRef.current = false
-        setIsPendingActionProcessing(false)
-      }
-    },
-    [isPendingActionProcessing, playError, loadPendingTaps]
   )
 
   // Handler proses tap RFID: cek konfirmasi stok minus, lalu kirim ke backend (konfirmasi manual ditangani via pendingId BE)
@@ -1292,190 +823,31 @@ export const KasirPosPage: React.FC = () => {
       <div className='flex flex-1 overflow-hidden'>
         {/* Sisi Kiri: Katalog POS (Pencarian, Filter Kategori, Grid Menu) */}
         <div className='flex min-w-0 flex-1 flex-col overflow-hidden'>
-          {/* Top Control Bar: Search & Status */}
-          <div className='flex flex-col gap-2.5 border-b border-border bg-card p-3 sm:p-4'>
-            <div className='flex items-center gap-2'>
-              {/* Input Pencarian / Scan Barcode dengan Shortcut '/' */}
-              <div className='relative flex-1'>
-                <Search className='absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
-                <Input
-                  ref={searchInputRef}
-                  data-barcode-scanner-input='true'
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && searchQuery.trim()) {
-                      e.preventDefault()
-                      handleBarcodeScan(searchQuery)
-                    }
-                  }}
-                  placeholder='Cari nama menu atau scan barcode...'
-                  className='h-9 pr-10 pl-9 text-sm'
-                />
-                {searchQuery && (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon'
-                    onClick={() => setSearchQuery('')}
-                    className='absolute top-1/2 right-1.5 h-7 w-7 -translate-y-1/2 rounded-md text-muted-foreground hover:text-foreground'
-                  >
-                    <X className='h-3.5 w-3.5' />
-                  </Button>
-                )}
-              </div>
-
-              {/* Tombol Scan Barcode via Kamera */}
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setCameraScannerOpen(true)}
-                disabled={isSessionClosed}
-                data-testid='btn-kasir-scan-camera'
-                className='h-9 gap-1.5 px-3 text-xs font-semibold'
-                title='Scan barcode produk lewat kamera'
-                aria-label='Scan barcode via kamera'
-              >
-                <Camera className='h-4 w-4 text-primary' />
-                <span className='hidden lg:inline'>Scan Kamera</span>
-              </Button>
-
-              {/* Tombol Pending Konfirmasi Manual (Issue #220) */}
-              {pendingTaps.length > 0 && (
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() => {
-                    setPendingTapError(null)
-                    setPendingTapDialogOpen(true)
-                  }}
-                  className='h-9 gap-1.5 border-amber-500/40 bg-amber-500/10 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
-                  title='Lihat tap kartu yang menunggu konfirmasi'
-                >
-                  <Clock className='h-4 w-4' />
-                  <span className='hidden sm:inline'>Menunggu</span>
-                  <Badge
-                    variant='secondary'
-                    className='ml-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-900 dark:text-amber-200'
-                  >
-                    {pendingTaps.length}
-                  </Badge>
-                </Button>
-              )}
-
-              {/* Tombol Cek Saldo */}
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setCekSaldoOpen(true)}
-                className='h-9 gap-1.5 px-3 text-xs font-semibold'
-                title='Cek saldo siswa'
-              >
-                <Wallet className='h-4 w-4 text-primary' />
-                <span className='hidden md:inline'>Cek Saldo</span>
-              </Button>
-
-              {/* Tombol Riwayat Sesi */}
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setHistoryModalOpen(true)}
-                className='h-9 gap-1.5 px-3 text-xs font-semibold'
-                title='Lihat riwayat transaksi sesi hari ini'
-              >
-                <History className='h-4 w-4 text-primary' />
-                <span className='hidden sm:inline'>Riwayat Sesi</span>
-                {transactions.length > 0 && (
-                  <Badge variant='secondary' className='ml-0.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-primary'>
-                    {transactions.length}
-                  </Badge>
-                )}
-              </Button>
-
-              {/* Tombol Tutup Kasir */}
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => {
-                  if (!isSessionClosed) setCloseSessionModalOpen(true)
-                }}
-                disabled={isSessionClosed}
-                className={`h-9 gap-1.5 px-3 text-xs font-semibold ${
-                  isSessionClosed
-                    ? 'cursor-not-allowed opacity-60'
-                    : 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive'
-                }`}
-                title='Tutup sesi kasir harian'
-              >
-                <Lock className='h-4 w-4' />
-                <span className='hidden md:inline'>
-                  {isSessionClosed ? 'Sesi Ditutup' : 'Tutup Kasir'}
-                </span>
-              </Button>
-            </div>
-
-          {/* Banner Peringatan Tutup Otomatis */}
-          {isPastClosingTime && (
-            <div className='flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300'>
-              <AlertTriangle className='h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400' />
-              <span>
-                <strong>Perhatian:</strong> Melewati jam operasional tutup ({formatTimeString(pengaturan.jamTutupOtomatis, '23:59')}).
-              </span>
-            </div>
-          )}
-
-          {/* Filter Pills Kategori */}
-          <div className='scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-1'>
-            <Button
-              type='button'
-              size='sm'
-              variant={selectedKategoriId === null ? 'default' : 'outline'}
-              onClick={() => setSelectedKategoriId(null)}
-              className='h-8 shrink-0 touch-manipulation rounded-full px-3.5 text-xs font-semibold'
-            >
-              <Layers className='mr-1.5 h-3.5 w-3.5' />
-              Semua Menu
-              <Badge
-                variant='secondary'
-                className={`ml-1.5 h-4 rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${
-                  selectedKategoriId === null
-                    ? 'bg-primary-foreground/20 text-primary-foreground'
-                    : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                {menus.filter((m) => m.aktif).length}
-              </Badge>
-            </Button>
-
-            {kategoris.map((kat) => {
-              const count = kategoriCounts.get(kat.id) || 0
-              const isSelected = selectedKategoriId === kat.id
-
-              return (
-                <Button
-                  key={kat.id}
-                  type='button'
-                  size='sm'
-                  variant={isSelected ? 'default' : 'outline'}
-                  onClick={() => setSelectedKategoriId(kat.id)}
-                  className='h-8 shrink-0 touch-manipulation rounded-full px-3.5 text-xs font-semibold'
-                >
-                  {kat.nama}
-                  <Badge
-                    variant='secondary'
-                    className={`ml-1.5 h-4 rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${
-                      isSelected
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-muted text-muted-foreground'
-                    }`}
-                  >
-                    {count}
-                  </Badge>
-                </Button>
-              )
-            })}
-          </div>
-        </div>
+          {/* Top Control Bar: Search, Status & Filter Pills Kategori */}
+          <KasirPosHeader
+            searchInputRef={searchInputRef}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onBarcodeEnter={handleBarcodeScan}
+            isSessionClosed={isSessionClosed}
+            pendingTapsCount={pendingTaps.length}
+            transactionsCount={transactions.length}
+            isPastClosingTime={isPastClosingTime}
+            jamTutupOtomatis={pengaturan.jamTutupOtomatis}
+            activeMenuCount={menus.filter((m) => m.aktif).length}
+            kategoris={kategoris}
+            kategoriCounts={kategoriCounts}
+            selectedKategoriId={selectedKategoriId}
+            onSelectKategori={setSelectedKategoriId}
+            onOpenCameraScanner={() => setCameraScannerOpen(true)}
+            onOpenPendingTapDialog={() => {
+              setPendingTapError(null)
+              setPendingTapDialogOpen(true)
+            }}
+            onOpenCekSaldo={() => setCekSaldoOpen(true)}
+            onOpenHistoryModal={() => setHistoryModalOpen(true)}
+            onOpenCloseSessionModal={() => setCloseSessionModalOpen(true)}
+          />
 
         {/* Area Scrollable Katalog Menu */}
         <div className='min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-background'>
@@ -1543,150 +915,58 @@ export const KasirPosPage: React.FC = () => {
         </SheetContent>
       </Sheet>
 
-      {/* Modal Cek Saldo Siswa */}
-      <CekSaldoModal
-        open={cekSaldoOpen}
-        onOpenChange={setCekSaldoOpen}
-      />
-
-      {/* Modal Input UID Manual / Pengujian */}
-      <ManualRfidModal
-        open={manualRfidOpen}
-        onOpenChange={setManualRfidOpen}
-        onScan={handleProcessTap}
+      <KasirPosModals
+        cekSaldoOpen={cekSaldoOpen}
+        onCekSaldoOpenChange={setCekSaldoOpen}
+        manualRfidOpen={manualRfidOpen}
+        onManualRfidOpenChange={setManualRfidOpen}
+        onProcessTap={handleProcessTap}
         isProcessing={isProcessing}
-      />
-
-      {/* Modal Feedback Siswa (Foto Sesuai Pengaturan Durasi) */}
-      <StudentFeedbackModal
-        key={
-          successData?.transaksi_id ||
-          successData?.transaksiId ||
-          'student-modal'
-        }
-        open={studentModalOpen}
-        onOpenChange={handleStudentModalOpenChange}
-        data={successData}
-        onComplete={handleTransactionComplete}
-        durasiDetik={pengaturan.durasiFotoDetik ?? 3}
-      />
-
-      {/* Dialog Cetak Struk (muncul otomatis setelah dialog transaksi berhasil selesai) */}
-      <ReceiptDialog
-        open={receiptModalOpen}
-        onOpenChange={setReceiptModalOpen}
-        receipt={receiptData}
-      />
-
-      {/* Dialog Konfirmasi Manual Transaksi (Fitur Pengaturan Operasional) */}
-      <AlertDialog
-        open={confirmManualOpen}
-        onOpenChange={setConfirmManualOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Konfirmasi Pembayaran Kasir</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingCashAmount !== null
-                ? 'Mode konfirmasi manual aktif. Harap verifikasi kembali pembayaran tunai sebelum diproses.'
-                : 'Mode konfirmasi manual aktif. Harap verifikasi kembali sebelum memproses transaksi tap kartu.'}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className='space-y-2 rounded-xl border border-border bg-muted/40 p-3.5 text-sm'>
-            {pendingCashAmount !== null ? (
-              <>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>Metode Bayar:</span>
-                  <span className='font-semibold text-emerald-600 dark:text-emerald-400'>
-                    Tunai (Tamu / Tanpa Kartu)
-                  </span>
-                </div>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>Total Item:</span>
-                  <span className='font-medium tabular-nums text-foreground'>{totalItems()} item</span>
-                </div>
-                <div className='flex justify-between border-t border-border pt-2 text-base font-bold'>
-                  <span className='text-foreground'>Total Tagihan:</span>
-                  <span className='tabular-nums text-primary'>{formatRupiah(totalHarga())}</span>
-                </div>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>Uang Diterima:</span>
-                  <span className='font-semibold tabular-nums text-foreground'>
-                    {formatRupiah(pendingCashAmount)}
-                  </span>
-                </div>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>Kembalian:</span>
-                  <span className='font-bold tabular-nums text-emerald-600 dark:text-emerald-400'>
-                    {formatRupiah(Math.max(0, pendingCashAmount - totalHarga()))}
-                  </span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>UID Kartu:</span>
-                  <span className='font-semibold tracking-wider text-foreground'>{pendingScannedUid}</span>
-                </div>
-                <div className='flex justify-between'>
-                  <span className='text-muted-foreground'>Total Item:</span>
-                  <span className='font-medium tabular-nums text-foreground'>{totalItems()} item</span>
-                </div>
-                <div className='flex justify-between border-t border-border pt-2 text-base font-bold'>
-                  <span className='text-foreground'>Total Tagihan:</span>
-                  <span className='tabular-nums text-primary'>{formatRupiah(totalHarga())}</span>
-                </div>
-              </>
-            )}
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                setConfirmManualOpen(false)
-                setConfirmedAlasanStokMinus(null)
-                setPendingScannedUid(null)
-                setPendingCashAmount(null)
-              }}
-            >
-              Batalkan
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={isProcessing}
-              onClick={async () => {
-                if (processingLockRef.current || isProcessing) return
-                const alasan = confirmedAlasanStokMinus ?? undefined
-                if (pendingCashAmount !== null) {
-                  const cashAmount = pendingCashAmount
-                  setConfirmManualOpen(false)
-                  setPendingCashAmount(null)
-                  await executeCashTransaction(cashAmount, alasan)
-                } else if (pendingScannedUid) {
-                  const uid = pendingScannedUid
-                  setConfirmManualOpen(false)
-                  setPendingScannedUid(null)
-                  await executeTapTransaction(uid, alasan)
-                }
-              }}
-            >
-              Ya, Proses Transaksi
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Dialog Konfirmasi Penjualan Stok Gudang / Stok Minus (C.1) */}
-      <StokMinusConfirmDialog
-        open={stokMinusConfirmOpen}
-        onOpenChange={setStokMinusConfirmOpen}
-        minusItems={minusItemsInCart}
-        isProcessing={isProcessing}
-        onCancel={() => {
+        studentModalOpen={studentModalOpen}
+        onStudentModalOpenChange={handleStudentModalOpenChange}
+        successData={successData}
+        onTransactionComplete={handleTransactionComplete}
+        durasiFotoDetik={pengaturan.durasiFotoDetik ?? 3}
+        receiptModalOpen={receiptModalOpen}
+        onReceiptModalOpenChange={setReceiptModalOpen}
+        receiptData={receiptData}
+        confirmManualOpen={confirmManualOpen}
+        onConfirmManualOpenChange={setConfirmManualOpen}
+        pendingCashAmount={pendingCashAmount}
+        pendingScannedUid={pendingScannedUid}
+        totalItemsCount={totalItems()}
+        totalHarga={totalHarga()}
+        onCancelConfirmManual={() => {
+          setConfirmManualOpen(false)
+          setConfirmedAlasanStokMinus(null)
+          setPendingScannedUid(null)
+          setPendingCashAmount(null)
+        }}
+        onConfirmManual={async () => {
+          if (processingLockRef.current || isProcessing) return
+          const alasan = confirmedAlasanStokMinus ?? undefined
+          if (pendingCashAmount !== null) {
+            const cashAmount = pendingCashAmount
+            setConfirmManualOpen(false)
+            setPendingCashAmount(null)
+            await executeCashTransaction(cashAmount, alasan)
+          } else if (pendingScannedUid) {
+            const uid = pendingScannedUid
+            setConfirmManualOpen(false)
+            setPendingScannedUid(null)
+            await executeTapTransaction(uid, alasan)
+          }
+        }}
+        stokMinusConfirmOpen={stokMinusConfirmOpen}
+        onStokMinusConfirmOpenChange={setStokMinusConfirmOpen}
+        minusItemsInCart={minusItemsInCart}
+        onCancelStokMinus={() => {
           setStokMinusConfirmOpen(false)
           setConfirmedAlasanStokMinus(null)
           setPendingScannedUid(null)
           setPendingCashAmount(null)
         }}
-        onConfirm={async (alasan) => {
+        onConfirmStokMinus={async (alasan) => {
           setStokMinusConfirmOpen(false)
           if (pendingCashAmount !== null) {
             if (pengaturan.konfirmasiManual) {
@@ -1703,73 +983,43 @@ export const KasirPosPage: React.FC = () => {
             await executeTapTransaction(uid, alasan)
           }
         }}
-      />
-
-      {/* Dialog Menunggu Konfirmasi Petugas (Mode Konfirmasi Manual BE, Issue #220) */}
-      <PendingTapDialog
-        open={pendingTapDialogOpen}
-        onOpenChange={setPendingTapDialogOpen}
+        pendingTapDialogOpen={pendingTapDialogOpen}
+        onPendingTapDialogOpenChange={setPendingTapDialogOpen}
         pendingTaps={pendingTaps}
-        onConfirm={handleConfirmPendingTap}
-        onCancel={handleCancelPendingTap}
-        isSubmitting={isPendingActionProcessing}
-        errorMessage={pendingTapError}
-        isOtherSession={Boolean(
-          pendingTaps[0] &&
-            !isPendingTapOwnedByCurrentSession(pendingTaps[0], {
-              ownedPendingIds: getOwnedPendingTapIds(auth.user?.userId, sesi?.id),
-              currentSesiId: sesi?.id,
-              currentUserId: auth.user?.userId,
-            })
-        )}
-      />
-
-      {/* Modal Error Transaksi Ditolak / Server Sibuk (BE #449) */}
-      <TransactionErrorModal
-        open={errorModalOpen}
-        onOpenChange={(open) => {
+        onConfirmPendingTap={handleConfirmPendingTap}
+        onCancelPendingTap={handleCancelPendingTap}
+        isPendingActionProcessing={isPendingActionProcessing}
+        pendingTapError={pendingTapError}
+        currentUserId={auth.user?.userId}
+        sesi={sesi}
+        errorModalOpen={errorModalOpen}
+        onErrorModalOpenChange={(open) => {
           setErrorModalOpen(open)
           if (!open) {
             setPendingRetry(null)
           }
         }}
         errorInfo={errorInfo}
-        onRetry={pendingRetry ? handleRetryTransientTransaction : undefined}
-      />
-
-      {/* Modal Riwayat Transaksi Sesi Hari Ini (termasuk aksi Cetak Ulang & Refund BE #292) */}
-      <SessionHistoryModal
-        open={historyModalOpen}
-        onOpenChange={setHistoryModalOpen}
+        onRetryTransient={pendingRetry ? handleRetryTransientTransaction : undefined}
+        historyModalOpen={historyModalOpen}
+        onHistoryModalOpenChange={setHistoryModalOpen}
         transactions={transactions}
         namaKantin={pengaturan.namaKantin || 'Kantin Sehat SKOOLIA'}
         titikKasirNama={getActiveTitikKasir()?.nama || sesi?.titikKasirNama || null}
-        isLoading={isHistoryLoading}
+        isHistoryLoading={isHistoryLoading}
         isSessionClosed={isSessionClosed}
-        isOffline={!isOnline}
+        isOnline={isOnline}
         onTransactionRefunded={() => {
           loadKatalogData()
           loadSesiData()
         }}
-      />
-
-      {/* Dialog Scan Barcode via Kamera (Issue #231) */}
-      <BarcodeCameraDialog
-        open={cameraScannerOpen}
-        onOpenChange={setCameraScannerOpen}
-        onDetected={handleBarcodeScan}
-        continuous
-        title='Scan Barcode Produk (POS Kasir)'
-        description='Arahkan kamera ke barcode menu untuk menambahkannya langsung ke keranjang belanja.'
-      />
-
-      {/* Modal Tutup Kasir Harian */}
-      <CloseSessionModal
-        open={closeSessionModalOpen}
-        onOpenChange={setCloseSessionModalOpen}
-        sesi={sesi}
-        rekap={rekapSesi}
-        onSuccess={handleSessionClosed}
+        cameraScannerOpen={cameraScannerOpen}
+        onCameraScannerOpenChange={setCameraScannerOpen}
+        onBarcodeScan={handleBarcodeScan}
+        closeSessionModalOpen={closeSessionModalOpen}
+        onCloseSessionModalOpenChange={setCloseSessionModalOpen}
+        rekapSesi={rekapSesi}
+        onSessionClosed={handleSessionClosed}
       />
     </div>
   )
