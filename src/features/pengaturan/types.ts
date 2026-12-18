@@ -63,7 +63,7 @@ export const pengaturanKantinSchema = z
       .number({ message: 'Durasi harus berupa angka' })
       .int('Durasi harus berupa angka bulat')
       .min(1, 'Durasi tampil foto minimal 1 detik')
-      .max(10, 'Durasi tampil foto maksimal 10 detik'),
+      .max(60, 'Durasi tampil foto maksimal 60 detik'),
     minTopup: z
       .number({ message: 'Nominal harus berupa angka' })
       .min(1000, 'Batas minimum top-up minimal Rp 1.000')

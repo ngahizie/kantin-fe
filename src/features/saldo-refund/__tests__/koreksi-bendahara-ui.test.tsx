@@ -216,4 +216,59 @@ describe('KoreksiBendaharaPage & KoreksiMutasiModal Pembalik Sesi Tutup', () => 
       )
     ).toBe(false)
   })
+
+  it('menolak nominal desimal pada KoreksiMutasiModal dan mempertahankan tombol submit nonaktif', async () => {
+    setRoleUser('bendahara', ['ROLE_BENDAHARA'])
+
+    const postSpy = vi.spyOn(apiClient, 'post')
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/siswa') {
+        return { data: { code: 200, status: 'SUCCESS', data: MOCK_STUDENTS } }
+      }
+      if (url === '/api/saldo/koreksi') {
+        return {
+          data: {
+            code: 200,
+            status: 'SUCCESS',
+            data: { items: [], total: 0 },
+          },
+        }
+      }
+      if (url === '/api/kasir/transaksi/sesi-tutup') {
+        return {
+          data: {
+            code: 200,
+            status: 'SUCCESS',
+            data: { items: [], total: 0 },
+          },
+        }
+      }
+      throw new Error(`Unexpected GET ${url}`)
+    })
+
+    const screen = await render(<KoreksiBendaharaPage />)
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Buat Penyesuaian Saldo/i })
+    )
+
+    const nominalInput = screen.getByLabelText(/Nominal Koreksi/i)
+    await expect.element(nominalInput).toHaveAttribute('step', '1')
+    await userEvent.fill(nominalInput, '1000.5')
+
+    const alasanInput = screen.getByLabelText(/Alasan Penyesuaian Saldo/i)
+    await userEvent.fill(alasanInput, 'Uji koreksi nominal desimal')
+
+    const agreementCheckbox = screen.getByRole('checkbox')
+    await userEvent.click(agreementCheckbox)
+
+    const submitBtn = screen.getByRole('button', {
+      name: /Simpan Penyesuaian Saldo/i,
+    })
+    await expect.element(submitBtn).toBeDisabled()
+    expect(postSpy).not.toHaveBeenCalled()
+
+    await userEvent.fill(nominalInput, '1000')
+    await expect.element(submitBtn).toBeEnabled()
+  })
 })
