@@ -76,7 +76,9 @@ function KonfirmasiSetoranFormContent({
   const catatanInputId = useId()
 
   const totalSistem = setoran.total_sistem || 0
-  const uangFisik = Number(uangFisikStr) || 0
+  const parsedUangFisik =
+    uangFisikStr.trim() === '' ? NaN : Number(uangFisikStr)
+  const uangFisik = Number.isFinite(parsedUangFisik) ? parsedUangFisik : 0
   const selisih = uangFisik - totalSistem
   const hasSelisih = selisih !== 0
 
@@ -104,6 +106,11 @@ function KonfirmasiSetoranFormContent({
 
     if (!setoran.petugas_id || setoran.petugas_id <= 0) {
       toast.error('ID petugas TU tidak valid.')
+      return
+    }
+
+    if (!Number.isInteger(parsedUangFisik) || parsedUangFisik < 0) {
+      toast.error('Nominal uang fisik harus berupa bilangan bulat non-negatif.')
       return
     }
 
@@ -258,7 +265,7 @@ function KonfirmasiSetoranFormContent({
             id={uangFisikInputId}
             type='number'
             min='0'
-            step='500'
+            step='1'
             value={uangFisikStr}
             onChange={(e) => setUangFisikStr(e.target.value)}
             placeholder='Masukkan total uang fisik disetor'

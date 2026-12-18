@@ -502,10 +502,10 @@ export const laporanApi = {
   /**
    * Mengambil Rincian Saldo per Siswa
    */
-  async getSiswaSaldoList(search?: string): Promise<SiswaSaldoDetail[]> {
+  async getSiswaSaldoList(search?: string, batas = 1000): Promise<SiswaSaldoDetail[]> {
     const res = await apiClient.get<ApiResponse<SiswaSaldoDetail[]>>(
       '/api/laporan/saldo-mengendap/siswa',
-      { params: { search, batas: 50 }, skipForbiddenToast: true }
+      { params: { search, batas }, skipForbiddenToast: true }
     )
     if (Array.isArray(res.data?.data)) {
       return res.data.data

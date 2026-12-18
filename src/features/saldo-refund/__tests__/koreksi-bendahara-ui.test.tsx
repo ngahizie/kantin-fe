@@ -216,4 +216,43 @@ describe('KoreksiBendaharaPage & KoreksiMutasiModal Pembalik Sesi Tutup', () => 
       )
     ).toBe(false)
   })
+
+  it('menolak nominal koreksi desimal pada form Koreksi Saldo Bendahara', async () => {
+    setRoleUser('bendahara', ['ROLE_BENDAHARA'])
+    vi.spyOn(apiClient, 'get').mockImplementation((url: string) => {
+      if (url === '/api/saldo/koreksi') {
+        return Promise.resolve({
+          data: { code: 200, status: 'SUCCESS', data: { items: [], total: 0 } },
+        })
+      }
+      if (url === '/api/siswa') {
+        return Promise.resolve({
+          data: {
+            code: 200,
+            data: [{ id: 10, nama: 'Budi', nis: '1001', kelas: '7A', saldo: 50000 }],
+          },
+        })
+      }
+      return Promise.resolve({ data: { code: 200, data: [] } })
+    })
+
+    const screen = await render(<KoreksiBendaharaPage />)
+    await userEvent.click(
+      screen.getByRole('button', { name: /Buat Penyesuaian Saldo/i })
+    )
+
+    const nominalInput = screen.getByLabelText(/Nominal Koreksi/i)
+    expect(nominalInput.element().getAttribute('step')).toBe('1')
+    await userEvent.fill(nominalInput, '1000.5')
+    await userEvent.fill(
+      screen.getByLabelText(/Alasan Penyesuaian/i),
+      'Koreksi nominal uji'
+    )
+    await userEvent.click(screen.getByRole('checkbox'))
+
+    const submitBtn = screen.getByRole('button', {
+      name: /Simpan Penyesuaian Saldo/i,
+    })
+    await expect.element(submitBtn).toBeDisabled()
+  })
 })

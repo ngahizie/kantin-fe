@@ -244,4 +244,37 @@ describe('LaporanRiwayatSiswaPage Security & Hardening UI Tests', () => {
     const imgElement = document.querySelector('img[src^="javascript:"]')
     expect(imgElement).toBeNull()
   })
+
+  it('memuat siswa dari deep-link ?siswaId=999 meski tidak ada di daftar awal getSiswaSaldoList', async () => {
+    mockSearch = { siswaId: 999 }
+    vi.spyOn(apiClient, 'get').mockImplementation((url: string) => {
+      if (url.includes('/api/laporan/saldo-mengendap/siswa')) {
+        return Promise.resolve({ data: { success: true, data: mockSiswaList } })
+      }
+      if (url.includes('/api/laporan/siswa/999/riwayat')) {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              profil: {
+                siswaId: 999,
+                nis: '999001',
+                nama: 'Siti Siswa Ke-999',
+                kelas: '9C',
+                saldoSaatIni: 25000,
+              },
+              riwayat: [],
+            },
+          },
+        })
+      }
+      return Promise.reject(new Error('Not found'))
+    })
+
+    const screen = await render(<LaporanRiwayatSiswaPage />)
+    await expect
+      .element(screen.getByText('Siti Siswa Ke-999'))
+      .toBeInTheDocument()
+    mockSearch = {}
+  })
 })

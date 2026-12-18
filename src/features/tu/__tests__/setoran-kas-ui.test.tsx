@@ -209,5 +209,65 @@ describe('SetoranKasPage RBAC, SSOT Kosong, Imutabilitas & Cetak Berita Acara', 
         },
       },
     })
+
+    // Pastikan baris langsung berubah menjadi BA-SETORAN-... dan tombol Terima Kas hilang
+    await expect
+      .element(screen.getByText(`BA-SETORAN-${todayStr.replace(/-/g, '')}-2`))
+      .toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: /Terima Kas/i }))
+      .not.toBeInTheDocument()
+  })
+
+  it('mengizinkan konfirmasi setoran dengan nominal koin (non-kelipatan 500)', async () => {
+    const todayStr = formatDateIso(new Date())
+    useAuthStore.getState().auth.setUser({
+      userId: 5,
+      nama: 'Bendahara Sekolah',
+      email: 'bendahara@skoolia.id',
+      sekolahId: 10,
+      sekolahNama: 'SMA 1',
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+
+    vi.spyOn(laporanApi, 'getSetoranTu').mockResolvedValue([
+      {
+        petugasId: 2,
+        tanggal: todayStr,
+        totalTopup: 50200,
+        jumlahDisetor: 0,
+        selisih: 50200,
+        referensiId: null,
+      },
+    ])
+
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: {
+        code: 200,
+        data: {
+          referensiId: `BA-SETORAN-${todayStr.replace(/-/g, '')}-2`,
+          jumlahDisetor: 50200,
+          selisih: 0,
+          status: 'DIKONFIRMASI',
+        },
+      },
+    })
+
+    const screen = await render(<SetoranKasPage />)
+    await userEvent.click(screen.getByRole('button', { name: /Terima Kas/i }))
+
+    const fisikInput = screen.getByLabelText(/Jumlah Uang Tunai Diterima/i)
+    expect(fisikInput.element().getAttribute('step')).toBe('1')
+    await userEvent.fill(fisikInput, '50200')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Simpan & Terima Setoran/i })
+    )
+
+    await expect.poll(() => postSpy.mock.calls.length).toBe(1)
+    expect(postSpy.mock.calls[0]?.[1]).toEqual(
+      expect.objectContaining({ jumlahDisetor: 50200 })
+    )
   })
 })

@@ -112,15 +112,36 @@ export function LaporanRiwayatSiswaPage() {
               `${initialStudent.nis || '-'} - ${initialStudent.nama || 'Siswa'} (${initialStudent.kelas || '-'})`
             )
           } else {
-            setSelectedSiswaId(null)
-            setSearchStudentQuery('')
-            setProfil(null)
-            setRiwayat([])
-            setIsLoading(false)
-            syncSiswaIdToUrl(null)
-            toast.error('Siswa Tidak Ditemukan', {
-              description: 'Siswa dengan ID tersebut tidak terdaftar di sekolah ini.',
-            })
+            // Fallback bila siswa tidak termasuk di daftar awal: cek langsung endpoint riwayat siswa
+            let resolved = false
+            try {
+              const fallbackRes = await laporanApi.getRiwayatBelanjaSiswa(initialId)
+              if (!isMounted) return
+              const hasStudentProfil =
+                Boolean(fallbackRes.profil?.nama && fallbackRes.profil.nama !== 'Siswa') ||
+                fallbackRes.riwayat.length > 0
+              if (hasStudentProfil) {
+                resolved = true
+                setSelectedSiswaId(initialId)
+                setSearchStudentQuery(
+                  `${fallbackRes.profil.nis || '-'} - ${fallbackRes.profil.nama || 'Siswa'} (${fallbackRes.profil.kelas || '-'})`
+                )
+              }
+            } catch {
+              if (!isMounted) return
+            }
+
+            if (!resolved) {
+              setSelectedSiswaId(null)
+              setSearchStudentQuery('')
+              setProfil(null)
+              setRiwayat([])
+              setIsLoading(false)
+              syncSiswaIdToUrl(null)
+              toast.error('Siswa Tidak Ditemukan', {
+                description: 'Siswa dengan ID tersebut tidak terdaftar di sekolah ini.',
+              })
+            }
           }
         } else {
           setSelectedSiswaId(null)
@@ -144,6 +165,40 @@ export function LaporanRiwayatSiswaPage() {
       isMounted = false
     }
   }, [syncSiswaIdToUrl])
+
+  // Sinkronisasi pencarian server saat dropdown terbuka agar siswa di luar daftar awal tetap bisa ditemukan
+  useEffect(() => {
+    const q = searchStudentQuery.trim()
+    if (!isDropdownOpen || !q) return
+    const selectedLabel = siswaList.find((s) => s.siswaId === selectedSiswaId)
+    if (
+      selectedLabel &&
+      q === `${selectedLabel.nis || '-'} - ${selectedLabel.nama || 'Siswa'} (${selectedLabel.kelas || '-'})`
+    ) {
+      return
+    }
+
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const remote = await laporanApi.getSiswaSaldoList(q, 50)
+        if (!cancelled && remote.length > 0) {
+          setSiswaList((prev) => {
+            const existingIds = new Set(prev.map((s) => s.siswaId))
+            const additions = remote.filter((s) => !existingIds.has(s.siswaId))
+            return additions.length > 0 ? [...prev, ...additions] : prev
+          })
+        }
+      } catch {
+        // Pertahankan hasil filter lokal jika pencarian server gagal
+      }
+    }, 250)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [isDropdownOpen, searchStudentQuery, selectedSiswaId, siswaList])
 
   // Filter pencarian siswa di search box (null-safe)
   const filteredStudents = useMemo(() => {

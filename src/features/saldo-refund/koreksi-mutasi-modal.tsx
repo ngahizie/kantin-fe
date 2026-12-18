@@ -130,14 +130,16 @@ function KoreksiMutasiFormContent({
         : '-'
   const saldoSaatIni = selectedStudent?.saldo || 0
 
-  const nominalNum = Number(nominalStr) || 0
+  const parsedNominal = nominalStr.trim() === '' ? NaN : Number(nominalStr)
+  const isIntegerNominal = Number.isInteger(parsedNominal) && parsedNominal > 0
+  const nominalNum = isIntegerNominal ? parsedNominal : 0
   const saldoSetelah =
     arah === 'DEBIT' ? saldoSaatIni - nominalNum : saldoSaatIni + nominalNum
   const isSaldoMinus = arah === 'DEBIT' && nominalNum > saldoSaatIni
 
   const isValidSubmit =
     Boolean(selectedSiswaId) &&
-    nominalNum > 0 &&
+    isIntegerNominal &&
     !isSaldoMinus &&
     alasan.trim().length >= 5 &&
     alasan.trim().length <= 255 &&
@@ -152,6 +154,10 @@ function KoreksiMutasiFormContent({
       if (isSaldoMinus) {
         toast.error(
           'Pengurangan saldo ditolak: Saldo siswa tidak boleh menjadi minus!'
+        )
+      } else if (!isIntegerNominal) {
+        toast.error(
+          'Nominal koreksi harus berupa bilangan bulat Rupiah lebih dari 0!'
         )
       } else if (alasan.trim().length < 5) {
         toast.error('Alasan penyesuaian saldo minimal 5 karakter!')
@@ -529,7 +535,7 @@ function KoreksiMutasiFormContent({
               id={nominalInputId}
               type='number'
               min='1'
-              step='any'
+              step='1'
               value={nominalStr}
               disabled={Boolean(initialTransaction)}
               readOnly={Boolean(initialTransaction)}

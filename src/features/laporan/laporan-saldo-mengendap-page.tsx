@@ -382,6 +382,11 @@ export function LaporanSaldoMengendapPage() {
                   </CardTitle>
                   <CardDescription>
                     Saldo terkini setiap siswa yang dititipkan oleh orang tua murid dan dapat dicairkan saat lulus/keluar.
+                    {ringkasan && !debouncedSearch && ringkasan.jumlahSiswa > siswaList.length && (
+                      <span className="mt-1 block font-medium text-amber-600 dark:text-amber-400">
+                        Menampilkan {siswaList.length} dari {ringkasan.jumlahSiswa} siswa. Gunakan kolom pencarian untuk menemukan siswa lainnya.
+                      </span>
+                    )}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
