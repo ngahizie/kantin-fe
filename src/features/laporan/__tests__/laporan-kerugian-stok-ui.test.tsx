@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client'
 import { laporanApi } from '../api/laporan-api'
 import { LaporanKerugianStokPage } from '../laporan-kerugian-stok-page'
 import { useRoleStore } from '@/stores/use-role-store'
+import type { UserRole } from '@/lib/role-utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { Route } from '@/routes/_authenticated/laporan/kerugian-stok/index'
 import { sidebarData } from '@/components/layout/data/sidebar-data'
@@ -189,8 +190,7 @@ describe('LaporanKerugianStokPage UI & Error Handling', () => {
           roles: [role],
           currentRole: role,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (Route.options as any).beforeLoad()).not.toThrow()
+        expect(() => Route.options.beforeLoad?.({} as never)).not.toThrow()
       }
     })
 
@@ -205,11 +205,9 @@ describe('LaporanKerugianStokPage UI & Error Handling', () => {
           sekolahId: 1,
           sekolahNama: 'SMA 1',
           roles: [role],
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          currentRole: role as any,
+          currentRole: role as unknown as UserRole,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (Route.options as any).beforeLoad()).toThrow()
+        expect(() => Route.options.beforeLoad?.({} as never)).toThrow()
       }
     })
 
