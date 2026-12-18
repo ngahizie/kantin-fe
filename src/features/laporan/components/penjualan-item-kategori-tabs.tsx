@@ -207,7 +207,6 @@ export function PenjualanItemTab({
 interface PenjualanKategoriTabProps {
   isAdmin: boolean
   isLoading: boolean
-  kategorisCount: number
   filteredKategoris: BarisPenjualanKategori[]
   kategorisTotalQty: number
   summaryPenjualanBersih: number
@@ -219,7 +218,6 @@ interface PenjualanKategoriTabProps {
 export function PenjualanKategoriTab({
   isAdmin,
   isLoading,
-  kategorisCount,
   filteredKategoris,
   kategorisTotalQty,
   summaryPenjualanBersih,
@@ -311,7 +309,7 @@ export function PenjualanKategoriTab({
                 ))
               )}
             </TableBody>
-            {kategorisCount > 0 && (
+            {filteredKategoris.length > 0 && (
               <TableFooter className='bg-muted/50 font-bold border-t border-border'>
                 <TableRow>
                   <TableCell colSpan={3} className='text-right text-xs uppercase tracking-wider text-muted-foreground'>

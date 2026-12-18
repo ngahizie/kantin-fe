@@ -385,7 +385,6 @@ export function LaporanPenjualanPage() {
             <PenjualanKategoriTab
               isAdmin={isAdmin}
               isLoading={isLoading}
-              kategorisCount={kategoris.length}
               filteredKategoris={filteredKategoris}
               kategorisTotalQty={kategoris.reduce((acc, k) => acc + (k.qty || 0), 0)}
               summaryPenjualanBersih={summaryPenjualanBersih}

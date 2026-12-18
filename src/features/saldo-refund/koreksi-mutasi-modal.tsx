@@ -131,13 +131,14 @@ function KoreksiMutasiFormContent({
   const saldoSaatIni = selectedStudent?.saldo || 0
 
   const nominalNum = Number(nominalStr) || 0
+  const isIntegerNominal = nominalNum > 0 && Number.isInteger(nominalNum)
   const saldoSetelah =
     arah === 'DEBIT' ? saldoSaatIni - nominalNum : saldoSaatIni + nominalNum
   const isSaldoMinus = arah === 'DEBIT' && nominalNum > saldoSaatIni
 
   const isValidSubmit =
     Boolean(selectedSiswaId) &&
-    nominalNum > 0 &&
+    isIntegerNominal &&
     !isSaldoMinus &&
     alasan.trim().length >= 5 &&
     alasan.trim().length <= 255 &&
@@ -149,7 +150,9 @@ function KoreksiMutasiFormContent({
     e.preventDefault()
     if (isSubmitting || isSubmittingRef.current) return
     if (!isValidSubmit) {
-      if (isSaldoMinus) {
+      if (nominalNum > 0 && !Number.isInteger(nominalNum)) {
+        toast.error('Nominal koreksi harus berupa bilangan bulat Rupiah!')
+      } else if (isSaldoMinus) {
         toast.error(
           'Pengurangan saldo ditolak: Saldo siswa tidak boleh menjadi minus!'
         )
@@ -529,7 +532,7 @@ function KoreksiMutasiFormContent({
               id={nominalInputId}
               type='number'
               min='1'
-              step='any'
+              step='1'
               value={nominalStr}
               disabled={Boolean(initialTransaction)}
               readOnly={Boolean(initialTransaction)}

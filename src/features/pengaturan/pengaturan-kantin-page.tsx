@@ -386,7 +386,7 @@ export const PengaturanKantinPage: React.FC = () => {
                         id='durasiFotoDetik'
                         type='number'
                         min={1}
-                        max={10}
+                        max={60}
                         className='h-9 font-mono text-sm w-24 tabular-nums'
                         disabled={isSubmitting || loadingPengaturan}
                         {...register('durasiFotoDetik', {
@@ -395,7 +395,7 @@ export const PengaturanKantinPage: React.FC = () => {
                       />
                       <div className='flex-1 text-[11px] text-muted-foreground'>
                         Lama foto siswa tampil di layar kasir untuk verifikasi
-                        visual wajah (default 3 detik, min. 1 s/d 10 detik).
+                        visual wajah (default 3 detik, min. 1 s/d 60 detik).
                       </div>
                     </div>
 
