@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import apiClient from '@/lib/api-client'
+import type { UserRole } from '@/lib/role-utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { Route } from '@/routes/_authenticated/laporan/keuntungan/index'
 import { LaporanLabaKotorPage } from '../laporan-laba-kotor-page'
@@ -95,8 +96,7 @@ describe('Audit Keamanan & Fungsional Laporan Keuntungan (/laporan/keuntungan)',
           roles: [role],
           currentRole: role,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (Route.options as any).beforeLoad()).not.toThrow()
+        expect(() => Route.options.beforeLoad?.({} as never)).not.toThrow()
       }
     })
 
@@ -111,11 +111,9 @@ describe('Audit Keamanan & Fungsional Laporan Keuntungan (/laporan/keuntungan)',
           sekolahId: 1,
           sekolahNama: 'SMA 1',
           roles: [role],
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          currentRole: role as any,
+          currentRole: role as unknown as UserRole,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (Route.options as any).beforeLoad()).toThrow()
+        expect(() => Route.options.beforeLoad?.({} as never)).toThrow()
       }
     })
   })
