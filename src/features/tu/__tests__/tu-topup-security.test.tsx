@@ -394,4 +394,71 @@ describe('SEC-TOPUP-01: Route Guard /tu/topup/ Security', () => {
       expect(sanitizeRfidInput(99999)).toBe('')
     })
   })
+
+  describe('SEC-TOPUP-08: Idempotensi Retry & Penghindaran Badai Request', () => {
+    it('tidak memanggil getSaldo/getRfid saat mount dan memakai referensiId yang sama saat retry setelah error', async () => {
+      vi.spyOn(useAuthStore, 'getState').mockReturnValue({
+        auth: {
+          isAuthenticated: () => true,
+          hasRole: (roles: string[]) => roles.includes('tu'),
+          user: { userId: 2, nama: 'Petugas TU Sri', role: 'tu' },
+        },
+      } as unknown as ReturnType<typeof useAuthStore.getState>)
+
+      const getSpy = vi.spyOn(apiClient, 'get')
+      const postSpy = vi
+        .spyOn(apiClient, 'post')
+        .mockRejectedValueOnce(new Error('Network Timeout'))
+        .mockResolvedValueOnce({
+          data: {
+            code: 200,
+            data: {
+              saldoSebelum: 50000,
+              saldoSetelah: 100000,
+              waktu: new Date().toISOString(),
+            },
+          },
+        })
+
+      const screen = await render(
+        <SidebarProvider>
+          <TopupTunaiPage />
+        </SidebarProvider>
+      )
+
+      await expect
+        .poll(() => getSpy.mock.calls.some(([u]) => u === '/api/siswa'))
+        .toBe(true)
+
+      // Saat mount, tidak boleh menembak /api/saldo atau /rfid sebelum siswa dipilih
+      expect(
+        getSpy.mock.calls.some(([u]) => u === '/api/saldo' || u.includes('/rfid'))
+      ).toBe(false)
+
+      // Pilih siswa -> baru sinkronisasi saldo & RFID 1 siswa tersebut
+      await userEvent.click(screen.getByRole('combobox'))
+      await userEvent.click(screen.getByText('Ahmad Siswa'))
+
+      await expect
+        .poll(() => getSpy.mock.calls.some(([u]) => u === '/api/saldo'))
+        .toBe(true)
+
+      await userEvent.click(screen.getByRole('button', { name: /50\.000/ }))
+
+      const submitBtn = screen.getByRole('button', {
+        name: /Simpan & Cetak Bukti Penerimaan/i,
+      })
+      await userEvent.click(submitBtn)
+      await expect.poll(() => postSpy.mock.calls.length).toBe(1)
+
+      // Retry setelah error/timeout -> referensiId harus identik
+      await userEvent.click(submitBtn)
+      await expect.poll(() => postSpy.mock.calls.length).toBe(2)
+
+      const firstRef = (postSpy.mock.calls[0]?.[1] as { referensiId?: string })?.referensiId
+      const secondRef = (postSpy.mock.calls[1]?.[1] as { referensiId?: string })?.referensiId
+      expect(firstRef).toBeTruthy()
+      expect(secondRef).toBe(firstRef)
+    })
+  })
 })

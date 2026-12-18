@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { type KartuSiswaMock } from '@/types/kantin'
 import {
   AlertCircle,
@@ -58,6 +58,8 @@ export function TopupTunaiPage() {
   const [namaPenyetor, setNamaPenyetor] = useState<string>('Orang Tua / Wali')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isSubmittingRef = useRef(false)
+  const pendingRefNoRef = useRef<{ key: string; refNo: string } | null>(null)
+  const selectFetchSeqRef = useRef(0)
 
   const [slipData, setSlipData] = useState<TopupSlipData | null>(null)
   const [isSlipOpen, setIsSlipOpen] = useState(false)
@@ -111,52 +113,57 @@ export function TopupTunaiPage() {
       }
 
       if (currentList.length === 0) return
-
-      // Sinkronisasi saldo riil & UID RFID dari backend (/api/saldo & /api/siswa/{id}/rfid) bila terhubung ke live BE
-      try {
-        const syncedStudents = await Promise.all(
-          currentList.map(async (student) => {
-            const updated = { ...student }
-            try {
-              const [saldoRes, rfidRes] = await Promise.all([
-                siswaApi.getSaldo(student.siswa_id).catch(() => null),
-                siswaApi.getRfid(student.siswa_id).catch(() => null),
-              ])
-
-              const liveSaldo = saldoRes?.data?.data?.saldo
-              if (
-                typeof liveSaldo === 'number' &&
-                Number.isFinite(liveSaldo) &&
-                liveSaldo >= 0
-              ) {
-                if (isMockMode()) {
-                  const { saveStoredSaldo } = await import('./saldo-storage')
-                  saveStoredSaldo(student.siswa_id, liveSaldo)
-                }
-                updated.saldo = liveSaldo
-              }
-
-              const liveRfid = rfidRes?.data?.data?.rfidUid
-              if (liveRfid) {
-                updated.uid = liveRfid
-              }
-            } catch {
-              // Jika query saldo/rfid belum ada di database, pertahankan data lokal
-            }
-            return updated
-          })
-        )
-
-        if (isMounted) {
-          setStudents(syncedStudents)
-        }
-      } catch {
-        // Abaikan jika live query saldo/rfid gagal
-      }
     }
     void loadStudents()
     return () => {
       isMounted = false
+    }
+  }, [])
+
+  // Muat saldo riil & RFID hanya untuk siswa yang dipilih (hindari badai 100 request saat mount)
+  const handleSelectStudent = useCallback(async (student: KartuSiswaMock | null) => {
+    setSelectedStudent(student)
+    if (!student) return
+
+    const seq = ++selectFetchSeqRef.current
+    try {
+      const [saldoRes, rfidRes] = await Promise.all([
+        siswaApi.getSaldo(student.siswa_id).catch(() => null),
+        siswaApi.getRfid(student.siswa_id).catch(() => null),
+      ])
+      if (seq !== selectFetchSeqRef.current) return
+
+      const liveSaldo = saldoRes?.data?.data?.saldo
+      const liveRfid = rfidRes?.data?.data?.rfidUid
+      let nextSaldo = student.saldo
+      if (
+        typeof liveSaldo === 'number' &&
+        Number.isFinite(liveSaldo) &&
+        liveSaldo >= 0
+      ) {
+        if (isMockMode()) {
+          const { saveStoredSaldo } = await import('./saldo-storage')
+          saveStoredSaldo(student.siswa_id, liveSaldo)
+        }
+        nextSaldo = liveSaldo
+      }
+
+      const nextRfid = liveRfid || student.uid
+      if (nextSaldo === student.saldo && nextRfid === student.uid) return
+
+      const enriched: KartuSiswaMock = {
+        ...student,
+        saldo: nextSaldo,
+        uid: nextRfid,
+      }
+      setSelectedStudent((prev) =>
+        prev?.siswa_id === student.siswa_id ? enriched : prev
+      )
+      setStudents((prev) =>
+        prev.map((s) => (s.siswa_id === student.siswa_id ? enriched : s))
+      )
+    } catch {
+      // Pertahankan data awal siswa jika sinkronisasi saldo/RFID gagal
     }
   }, [])
 
@@ -215,11 +222,16 @@ export function TopupTunaiPage() {
       const petugasNama = currentUser?.nama || 'Petugas TU'
       const petugasId = rawPetugasId
 
-      const now = new Date()
-      const refNo = generateTopupReferenceId(now)
-
       const safePenyetor = sanitizePenyetorName(namaPenyetor)
       if (!safePenyetor || nominalNum < minTopup) return
+
+      const now = new Date()
+      const idempotencyKey = `${currentStudent.siswa_id}:${nominalNum}:${safePenyetor}`
+      const refNo =
+        pendingRefNoRef.current?.key === idempotencyKey
+          ? pendingRefNoRef.current.refNo
+          : generateTopupReferenceId(now)
+      pendingRefNoRef.current = { key: idempotencyKey, refNo }
 
       const response = await tuApi.topupSaldo({
         subjekTipe: 'SISWA',
@@ -250,6 +262,7 @@ export function TopupTunaiPage() {
       }
 
       if (result) {
+        pendingRefNoRef.current = null
         if (isMockMode()) {
           // Simpan saldo baru & riwayat top-up ke storage lokal hanya pada mode mock
           const { saveStoredSaldo, saveTopupTransaction } = await import('./saldo-storage')
@@ -385,7 +398,7 @@ export function TopupTunaiPage() {
             <StudentSearchCard
               students={students}
               selectedStudent={currentStudent}
-              onSelectStudent={setSelectedStudent}
+              onSelectStudent={handleSelectStudent}
               isLoading={isLoadingStudents}
             />
           </div>
