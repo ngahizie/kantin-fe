@@ -136,12 +136,6 @@ export function LaporanPenjualanPage() {
     }
   }
 
-  const summaryPenjualanBersih = ringkasan?.penjualanBersih ?? 0
-  const summaryTotalModal = ringkasan?.totalModal ?? 0
-  const summaryLaba = ringkasan?.laba ?? 0
-  const summaryMargin = ringkasan?.marginPersen ?? 0
-
-  // Filter & Sort Items
   const filteredItems = useMemo(() => {
     let list = [...items]
     if (searchQuery.trim()) {
@@ -376,22 +370,12 @@ export function LaporanPenjualanPage() {
               isAdmin={isAdmin}
               isLoading={isLoading}
               filteredItems={filteredItems}
-              summaryPenjualanBersih={summaryPenjualanBersih}
-              summaryTotalModal={summaryTotalModal}
-              summaryLaba={summaryLaba}
-              summaryMargin={summaryMargin}
             />
 
             <PenjualanKategoriTab
               isAdmin={isAdmin}
               isLoading={isLoading}
-              kategorisCount={kategoris.length}
               filteredKategoris={filteredKategoris}
-              kategorisTotalQty={kategoris.reduce((acc, k) => acc + (k.qty || 0), 0)}
-              summaryPenjualanBersih={summaryPenjualanBersih}
-              summaryTotalModal={summaryTotalModal}
-              summaryLaba={summaryLaba}
-              summaryMargin={summaryMargin}
             />
 
             <PenjualanKasirTab

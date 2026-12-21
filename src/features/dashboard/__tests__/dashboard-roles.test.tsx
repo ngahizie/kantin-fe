@@ -148,4 +148,52 @@ describe('Role Dashboards Component Rendering', () => {
     await expect.element(screen.getByText('Keuntungan Penjualan', { exact: true }).first()).toBeInTheDocument()
     await expect.element(screen.getByText('Ringkasan Keuangan')).toBeInTheDocument()
   })
+
+  it('TuDashboard tidak mencampur TOPUP_ONLINE ke Top-Up Tunai Hari Ini', async () => {
+    const { laporanApi } = await import('@/features/laporan/api/laporan-api')
+    const nowIso = new Date().toISOString()
+    vi.mocked(laporanApi.getRiwayatTransaksiKeseluruhan).mockResolvedValueOnce([
+      {
+        id: 'TU-1',
+        waktu: nowIso,
+        jenis: 'TOPUP_TUNAI',
+        nominal: 25000,
+        siswaId: 1,
+        siswaNama: 'Siswa A',
+        siswaNis: '101',
+        siswaKelas: '7A',
+        arah: 'KREDIT',
+        saldoSetelah: 25000,
+        referensiId: 'REF-TU-1',
+        titikKasir: 'TU',
+        petugas: 'Staf TU',
+        keterangan: 'Top-up tunai',
+      },
+      {
+        id: 'ONL-1',
+        waktu: nowIso,
+        jenis: 'TOPUP_ONLINE',
+        nominal: 100000,
+        siswaId: 2,
+        siswaNama: 'Siswa B',
+        siswaNis: '102',
+        siswaKelas: '7B',
+        arah: 'KREDIT',
+        saldoSetelah: 100000,
+        referensiId: 'REF-ONL-1',
+        titikKasir: 'Online',
+        petugas: 'Sistem',
+        keterangan: 'Top-up online',
+      },
+    ] as never)
+
+    const screen = await render(<TuDashboard />)
+    await expect
+      .element(screen.getByText('Top-Up Tunai Hari Ini', { exact: true }))
+      .toBeInTheDocument()
+
+    const bodyText = screen.container.textContent || ''
+    expect(bodyText).toContain('25.000')
+    expect(bodyText).not.toContain('125.000')
+  })
 })

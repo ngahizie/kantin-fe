@@ -81,11 +81,21 @@ export const BendaharaDashboard: React.FC = () => {
 
     const fetchData = async () => {
       try {
+        const sevenDays = getLast7Days()
+        const startDateStr = sevenDays[0].dateStr
+        const endDateStr = sevenDays[sevenDays.length - 1].dateStr
+
         const [penjualanRes, rekonRes, saldoRes, trxRes, setoranRes] = await Promise.allSettled([
           typeof laporanApi.getPenjualan === 'function' ? laporanApi.getPenjualan() : Promise.resolve(null),
           typeof laporanApi.getRekonsiliasi === 'function' ? laporanApi.getRekonsiliasi(undefined, { silent: true }) : Promise.resolve(null),
           typeof laporanApi.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
-          typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 25 }) : Promise.resolve([]),
+          typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function'
+            ? laporanApi.getRiwayatTransaksiKeseluruhan({
+                dariTanggal: startDateStr,
+                sampaiTanggal: endDateStr,
+                batas: 1000,
+              })
+            : Promise.resolve([]),
           tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }),
         ])
 
@@ -114,8 +124,6 @@ export const BendaharaDashboard: React.FC = () => {
         if (saldoRes.status === 'fulfilled' && saldoRes.value) {
           setSaldoMengendap(saldoRes.value)
         }
-
-        const sevenDays = getLast7Days()
 
         if (trxRes.status === 'fulfilled' && Array.isArray(trxRes.value)) {
           setRecentTransactions(trxRes.value.slice(0, 5))

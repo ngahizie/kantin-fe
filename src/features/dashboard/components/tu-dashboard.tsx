@@ -82,9 +82,19 @@ export const TuDashboard: React.FC = () => {
 
     const fetchData = async () => {
       try {
+        const sevenDays = getLast7Days()
+        const startDateStr = sevenDays[0].dateStr
+        const todayStr = sevenDays[sevenDays.length - 1].dateStr
+
         const [saldoRes, trxRes, setoranRes] = await Promise.allSettled([
           typeof laporanApi?.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
-          typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
+          typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function'
+            ? laporanApi.getRiwayatTransaksiKeseluruhan({
+                dariTanggal: startDateStr,
+                sampaiTanggal: todayStr,
+                batas: 1000,
+              })
+            : Promise.resolve([]),
           tuApi.getRekapSetoran(undefined, { silent: true, skipToast: true }),
         ])
 
@@ -98,12 +108,12 @@ export const TuDashboard: React.FC = () => {
           setSaldoMengendap(saldoRes.value)
         }
 
-        const sevenDays = getLast7Days()
-        const todayStr = sevenDays[sevenDays.length - 1].dateStr
-
         if (trxRes.status === 'fulfilled' && Array.isArray(trxRes.value)) {
           const allTxs = trxRes.value
-          const topups = allTxs.filter((t) => t.jenis === 'TOPUP_TUNAI' || t.jenis === 'TOPUP_ONLINE' || (t.jenis as string) === 'TOPUP')
+          // Hanya hitung TOPUP_TUNAI untuk kas fisik TU (tidak mencampur TOPUP_ONLINE)
+          const topups = allTxs.filter(
+            (t) => t.jenis === 'TOPUP_TUNAI' || (t.jenis as string) === 'TOPUP'
+          )
 
           // Ambil 5 transaksi top-up terakhir
           setRecentTopups(topups.slice(0, 5))

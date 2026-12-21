@@ -179,6 +179,16 @@ export function LaporanLabaKotorPage() {
     return list
   }, [items, searchQuery, marginFilter, sortBy])
 
+  // Ringkasan dari baris yang sedang terfilter (agar footer & PDF selalu konsisten dengan tabel)
+  const filteredSummary = useMemo(() => {
+    const qty = filteredItems.reduce((acc, item) => acc + (item.qty || 0), 0)
+    const omset = filteredItems.reduce((acc, item) => acc + getItemOmset(item), 0)
+    const modal = filteredItems.reduce((acc, item) => acc + getItemModal(item), 0)
+    const laba = filteredItems.reduce((acc, item) => acc + getItemLaba(item), 0)
+    const margin = omset > 0 ? Math.round((laba / omset) * 100) : 0
+    return { qty, omset, modal, laba, margin }
+  }, [filteredItems])
+
   // Hitung menu kontributor laba terbesar
   const topProfitItem = useMemo(() => {
     if (items.length === 0) return null
@@ -280,13 +290,13 @@ export function LaporanLabaKotorPage() {
           no: '',
           nama: '',
           kategoriNama: '',
-          qty: `${filteredItems.reduce((acc, item) => acc + (item.qty || 0), 0)}`,
+          qty: `${filteredSummary.qty}`,
           hargaSatuan: '',
           hpp: '',
-          total: formatRupiah(ringkasan.penjualanBersih ?? 0),
-          modal: formatRupiah(summaryTotalModal),
-          laba: formatRupiah(summaryLaba),
-          marginPersen: `${summaryMargin}%`,
+          total: formatRupiah(filteredSummary.omset),
+          modal: formatRupiah(filteredSummary.modal),
+          laba: formatRupiah(filteredSummary.laba),
+          marginPersen: `${filteredSummary.margin}%`,
         },
       })
 
@@ -558,21 +568,21 @@ export function LaporanLabaKotorPage() {
                           Total / Rata-rata:
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums text-foreground">
-                          {formatNumber(filteredItems.reduce((acc, item) => acc + (item.qty || 0), 0))}
+                          {formatNumber(filteredSummary.qty)}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs text-muted-foreground">-</TableCell>
                         <TableCell className="text-right font-mono text-xs text-muted-foreground">-</TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums text-foreground">
-                          {formatRupiah(ringkasan?.penjualanBersih ?? 0)}
+                          {formatRupiah(filteredSummary.omset)}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums text-foreground">
-                          {formatRupiah(summaryTotalModal)}
+                          {formatRupiah(filteredSummary.modal)}
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums text-emerald-600 dark:text-emerald-400">
-                          {formatRupiah(summaryLaba)}
+                          {formatRupiah(filteredSummary.laba)}
                         </TableCell>
                         <TableCell className="text-center font-mono text-xs font-semibold tabular-nums text-primary">
-                          {summaryMargin}%
+                          {filteredSummary.margin}%
                         </TableCell>
                       </TableRow>
                     </TableFooter>

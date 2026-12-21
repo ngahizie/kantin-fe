@@ -168,7 +168,7 @@ export const PengaturanKantinPage: React.FC = () => {
 
   // Reset to default preset
   const handleResetToDefault = () => {
-    reset(DEFAULT_FORM_VALUES)
+    reset(DEFAULT_FORM_VALUES, { keepDefaultValues: true })
     toast.info('Formulir dikembalikan ke nilai bawaan standar SKOOLIA')
   }
 

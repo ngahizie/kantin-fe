@@ -485,4 +485,56 @@ describe('MutasiStokBatchModal & Inventaris Barcode Scan (Issue #231)', () => {
 
     resolveBatch([])
   })
+
+  it('menghapus item yang sudah berhasil dari daftar batch saat item berikutnya gagal di mode MASUK', async () => {
+    const onSuccess = vi.fn()
+    const twoActiveMenus: MenuItem[] = [
+      sampleMenus[0],
+      {
+        ...sampleMenus[1],
+        id: 13,
+        nama: 'Roti Cokelat',
+        kodeBarcode: '8992003004005',
+        aktif: true,
+      },
+    ]
+    vi.spyOn(beepAudioEngine, 'playSuccess').mockImplementation(() => {})
+    vi.spyOn(stokApi, 'catatBarangMasukBatch').mockImplementation(
+      async (items) => {
+        const err = new Error('Server error pada item kedua') as Error & {
+          succeededMenuIds?: number[]
+        }
+        err.succeededMenuIds = [items[0].menuId]
+        throw err
+      }
+    )
+
+    await render(
+      <MutasiStokBatchModal
+        open
+        onOpenChange={() => {}}
+        menus={twoActiveMenus}
+        onSuccess={onSuccess}
+      />
+    )
+
+    const scanInput = page.getByTestId('input-batch-barcode-scan')
+    await userEvent.fill(scanInput, '8991002003004')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(scanInput, '8992003004005')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByText('Air Mineral 600ml', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Roti Cokelat', { exact: true })).toBeInTheDocument()
+
+    await userEvent.click(page.getByTestId('btn-batch-submit'))
+
+    await vi.waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+    })
+
+    // Item pertama sudah tersimpan & dikeluarkan; item kedua tetap ada untuk diulang
+    await expect.element(page.getByText('Air Mineral 600ml', { exact: true })).not.toBeInTheDocument()
+    await expect.element(page.getByText('Roti Cokelat', { exact: true })).toBeInTheDocument()
+  })
 })
