@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { laporanApi } from '../api/laporan-api'
 import { LaporanRekonsiliasiPage } from '../laporan-rekonsiliasi-page'
+import type { UserRole } from '@/lib/role-utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { Route as CekSelisihRoute } from '@/routes/_authenticated/laporan/cek-selisih/index'
 
@@ -203,8 +204,7 @@ describe('LaporanRekonsiliasiPage UI - Penyesuaian Kolom Arah & Nilai Tetap', ()
           roles: [role],
           currentRole: role,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (CekSelisihRoute.options as any).beforeLoad()).not.toThrow()
+        expect(() => CekSelisihRoute.options.beforeLoad?.({} as never)).not.toThrow()
       }
     })
 
@@ -219,11 +219,9 @@ describe('LaporanRekonsiliasiPage UI - Penyesuaian Kolom Arah & Nilai Tetap', ()
           sekolahId: 1,
           sekolahNama: 'SMA 1',
           roles: [role],
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          currentRole: role as any,
+          currentRole: role as unknown as UserRole,
         })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(() => (CekSelisihRoute.options as any).beforeLoad()).toThrow()
+        expect(() => CekSelisihRoute.options.beforeLoad?.({} as never)).toThrow()
       }
     })
   })

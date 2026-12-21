@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { type KartuSiswaMock } from '@/types/kantin'
 import {
   Search,
@@ -51,9 +51,62 @@ export function StudentSearchCard({
   isLoading = false,
 }: StudentSearchCardProps) {
   const [openCombobox, setOpenCombobox] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [serverStudents, setServerStudents] = useState<KartuSiswaMock[] | null>(null)
+  const [isSearchingServer, setIsSearchingServer] = useState(false)
   const [rfidInput, setRfidInput] = useState('')
   const [rfidFeedback, setRfidFeedback] = useState<string | null>(null)
   const [isSearchingRfid, setIsSearchingRfid] = useState(false)
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if (!openCombobox || !trimmed) {
+      return
+    }
+
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      setIsSearchingServer(true)
+      try {
+        const res = await siswaApi.getList(
+          { q: trimmed, batas: 25 },
+          { silent: true }
+        )
+        if (cancelled) return
+        const list = res.data?.data
+        if (Array.isArray(list)) {
+          setServerStudents(list.map(mapInfoSiswaToKartuSiswa))
+        } else {
+          setServerStudents([])
+        }
+      } catch {
+        if (!cancelled) {
+          setServerStudents(null)
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSearchingServer(false)
+        }
+      }
+    }, 250)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [openCombobox, searchQuery])
+
+  const displayedStudents = useMemo(() => {
+    const trimmed = searchQuery.trim().toLowerCase()
+    if (!trimmed) return students
+    if (serverStudents !== null) return serverStudents
+    return students.filter(
+      (s) =>
+        (s.nis || '').toLowerCase().includes(trimmed) ||
+        (s.nama || '').toLowerCase().includes(trimmed) ||
+        (s.kelas || '').toLowerCase().includes(trimmed)
+    )
+  }, [students, serverStudents, searchQuery])
 
   const handleFindRfid = async (uidToFind?: string) => {
     const rawUid = sanitizeRfidInput(uidToFind || rfidInput)
@@ -158,17 +211,32 @@ export function StudentSearchCard({
               className='w-[var(--radix-popover-trigger-width)] p-0'
               align='start'
             >
-              <Command>
-                <CommandInput placeholder='Cari NIS atau nama...' />
+              <Command shouldFilter={false}>
+                <CommandInput
+                  placeholder='Cari NIS atau nama...'
+                  value={searchQuery}
+                  onValueChange={(val) => {
+                    setSearchQuery(val)
+                    if (!val.trim()) {
+                      setServerStudents(null)
+                      setIsSearchingServer(false)
+                    }
+                  }}
+                />
                 <CommandList>
-                  <CommandEmpty>Siswa tidak ditemukan.</CommandEmpty>
+                  <CommandEmpty>
+                    {isSearchingServer
+                      ? 'Mencari siswa...'
+                      : 'Siswa tidak ditemukan.'}
+                  </CommandEmpty>
                   <CommandGroup heading='Daftar Siswa'>
-                    {students.map((student) => (
+                    {displayedStudents.map((student) => (
                       <CommandItem
                         key={student.siswa_id}
-                        value={`${student.nis || ''} ${student.nama || ''} ${student.kelas || ''}`}
+                        value={`${student.siswa_id} ${student.nis || ''} ${student.nama || ''} ${student.kelas || ''}`}
                         onSelect={() => {
                           onSelectStudent(student)
+                          setSearchQuery('')
                           setOpenCombobox(false)
                         }}
                         className='flex cursor-pointer items-center justify-between py-2.5'

@@ -253,7 +253,13 @@ export function SetoranKasPage() {
   const handleConfirmSuccess = (updatedItem: SetoranKasItem) => {
     saveStoredSetoranConfirmation(updatedItem)
     setSetoranList((prev) =>
-      prev.map((item) => (item.id === updatedItem.id ? updatedItem : item))
+      prev.map((item) =>
+        item.id === updatedItem.id ||
+        (item.tanggal === updatedItem.tanggal &&
+          item.petugas_id === updatedItem.petugas_id)
+          ? updatedItem
+          : item
+      )
     )
   }
 

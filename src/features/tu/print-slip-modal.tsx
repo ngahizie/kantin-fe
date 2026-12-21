@@ -9,6 +9,10 @@ import { Button } from '@/components/ui/button'
 import { formatRupiah, formatDateTime } from '@/lib/formatters'
 import { useAuthStore } from '@/stores/auth-store'
 import {
+  DEFAULT_SCHOOL_LOGO_PATH,
+  getSchoolLogoPath,
+} from '@/lib/school-logo'
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -46,12 +50,7 @@ export function PrintSlipModal({
 }: PrintSlipModalProps) {
   const user = useAuthStore((s) => s.auth.user)
   const sekolahNama = user?.sekolahNama || 'KANTIN SKOOLIA'
-  const logoSrc =
-    user?.sekolahId === 10
-      ? '/logo-sekolah-10.png'
-      : user?.sekolahId === 1
-        ? '/logo-sekolah-1.png'
-        : '/logo.png'
+  const logoSrc = getSchoolLogoPath(user?.sekolahId)
 
   if (!slipData) return null
 
@@ -176,6 +175,12 @@ export function PrintSlipModal({
                   src={logoSrc}
                   alt={sekolahNama}
                   className='h-5 w-5 object-contain'
+                  onError={(e) => {
+                    const img = e.currentTarget
+                    if (!img.src.endsWith(DEFAULT_SCHOOL_LOGO_PATH)) {
+                      img.src = DEFAULT_SCHOOL_LOGO_PATH
+                    }
+                  }}
                 />
                 <span>{sekolahNama}</span>
               </div>
