@@ -270,5 +270,31 @@ describe('Audit Keamanan & Fungsional Laporan Keuntungan (/laporan/keuntungan)',
       expect(bodyText).not.toMatch(/undefined/i)
       expect(bodyText).not.toMatch(/\bNaN\b/)
     })
+
+    it('menonaktifkan tombol Ekspor saat ringkasan nol dan daftar item kosong (#344)', async () => {
+      vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/api/laporan/penjualan') {
+          return {
+            data: {
+              code: 200,
+              status: 'SUCCESS',
+              data: {
+                jumlahTransaksi: 0,
+                penjualanBersih: 0,
+                totalModal: 0,
+                laba: 0,
+                marginPersen: 0,
+              },
+            },
+          }
+        }
+        return { data: { code: 200, status: 'SUCCESS', data: [] } }
+      })
+
+      const screen = await render(<LaporanLabaKotorPage />)
+
+      const exportButton = screen.getByRole('button', { name: /Ekspor/i })
+      await expect.element(exportButton).toBeDisabled()
+    })
   })
 })

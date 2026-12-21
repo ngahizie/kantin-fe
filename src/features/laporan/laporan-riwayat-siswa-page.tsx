@@ -484,7 +484,7 @@ export function LaporanRiwayatSiswaPage() {
                 <LaporanExportButton
                   onExportExcel={handleExportExcel}
                   onExportPdf={handleExportPdf}
-                  disabled={isLoading || !profil}
+                  disabled={isLoading || !profil || filteredRiwayat.length === 0}
                 />
               </div>
             </div>

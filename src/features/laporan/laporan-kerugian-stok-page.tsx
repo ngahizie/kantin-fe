@@ -403,7 +403,7 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
               <LaporanExportButton
                 onExportExcel={handleExportExcel}
                 onExportPdf={handleExportPdf}
-                disabled={isLoading || isExporting || kerugianList.length === 0}
+                disabled={isLoading || isExporting || filteredList.length === 0}
               />
             </div>
           </div>

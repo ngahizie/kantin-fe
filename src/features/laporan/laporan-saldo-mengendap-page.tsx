@@ -287,7 +287,11 @@ export function LaporanSaldoMengendapPage() {
               <LaporanExportButton
                 onExportExcel={handleExportExcel}
                 onExportPdf={handleExportPdf}
-                disabled={isLoading || !ringkasan}
+                disabled={
+                  isLoading ||
+                  !ringkasan ||
+                  (canAccessSiswa && filteredSiswa.length === 0)
+                }
               />
             </div>
           </div>
