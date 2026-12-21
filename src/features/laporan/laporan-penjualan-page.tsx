@@ -209,6 +209,13 @@ export function LaporanPenjualanPage() {
     )
   }, [petugasList, searchQuery])
 
+  const hasExportData =
+    items.length > 0 ||
+    kategoris.length > 0 ||
+    titikList.length > 0 ||
+    petugasList.length > 0 ||
+    kasirs.length > 0
+
   // Handler Ekspor Excel resmi via backend (tercatat audit & konsisten RBAC)
   const handleExportExcel = async () => {
     if (!ringkasan) {
@@ -304,7 +311,7 @@ export function LaporanPenjualanPage() {
               <LaporanExportButton
                 onExportExcel={handleExportExcel}
                 onExportPdf={handleExportPdf}
-                disabled={isLoading || !ringkasan}
+                disabled={isLoading || !ringkasan || !hasExportData}
               />
             </div>
           </div>
