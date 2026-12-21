@@ -117,6 +117,7 @@ describe('LaporanRekonsiliasiPage UI - Penyesuaian Kolom Arah & Nilai Tetap', ()
     expect(pdfHeaders).not.toContain('Kategori')
     expect(pdfArg.summaryRow?.pos).toContain('Total')
     expect(pdfArg.summaryRow?.arah).toBe('Cocok')
+    expect(pdfArg.summaryRow?.nominal).toBe('-')
     expect(pdfArg.metadata?.['Status Kecocokan']).toBe('Cocok')
 
     // Periksa salah satu baris memiliki nilai TETAP

@@ -82,12 +82,22 @@ export const AdminDashboard: React.FC = () => {
 
     const fetchData = async () => {
       try {
+        const sevenDays = getLast7Days()
+        const startDateStr = sevenDays[0].dateStr
+        const endDateStr = sevenDays[sevenDays.length - 1].dateStr
+
         const [titikRes, penjualanRes, pembatalanRes, siswaRes, trxRes] = await Promise.allSettled([
           typeof pengaturanApi?.getTitikKasirList === 'function' ? pengaturanApi.getTitikKasirList() : Promise.resolve([]),
           typeof laporanApi?.getPenjualan === 'function' ? laporanApi.getPenjualan() : Promise.resolve(null),
           typeof laporanApi?.getPembatalan === 'function' ? laporanApi.getPembatalan() : Promise.resolve([]),
-          siswaApi.getList({ batas: 100 }, { silent: true, skipToast: true }),
-          typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function' ? laporanApi.getRiwayatTransaksiKeseluruhan({ batas: 100 }) : Promise.resolve([]),
+          siswaApi.getList({ batas: 1000 }, { silent: true, skipToast: true }),
+          typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function'
+            ? laporanApi.getRiwayatTransaksiKeseluruhan({
+                dari: `${startDateStr}T00:00:00+07:00`,
+                sampai: `${endDateStr}T23:59:59+07:00`,
+                batas: 1000,
+              })
+            : Promise.resolve([]),
         ])
 
         if (!isMounted) return
@@ -142,7 +152,6 @@ export const AdminDashboard: React.FC = () => {
         }
 
         // Hitung tren 7 hari transaksi sukses vs batal
-        const sevenDays = getLast7Days()
         if (trxRes.status === 'fulfilled' && Array.isArray(trxRes.value)) {
           const chartData: ActivityDayItem[] = sevenDays.map((d) => {
             const dayTxs = trxRes.value.filter((t) => isSameWibDate(t.waktu, d.dateStr))

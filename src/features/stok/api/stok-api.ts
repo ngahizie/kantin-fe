@@ -54,6 +54,7 @@ export const stokApi = {
     baseReferensiId: string
   ): Promise<HasilMutasiStok[]> {
     const results: HasilMutasiStok[] = []
+    const succeededMenuIds: number[] = []
     try {
       for (let i = 0; i < items.length; i++) {
         const item = items[i]
@@ -66,8 +67,14 @@ export const stokApi = {
           referensiId: refId,
         })
         results.push(res)
+        succeededMenuIds.push(item.menuId)
       }
       return results
+    } catch (err: unknown) {
+      if (succeededMenuIds.length > 0 && typeof err === 'object' && err !== null) {
+        ;(err as { succeededMenuIds?: number[] }).succeededMenuIds = succeededMenuIds
+      }
+      throw err
     } finally {
       if (results.length > 0) {
         notifyKatalogChanged('stok')

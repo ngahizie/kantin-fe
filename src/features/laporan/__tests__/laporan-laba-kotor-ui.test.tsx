@@ -271,6 +271,71 @@ describe('Audit Keamanan & Fungsional Laporan Keuntungan (/laporan/keuntungan)',
       expect(bodyText).not.toMatch(/\bNaN\b/)
     })
 
+    it('menghitung total footer tabel dari baris terfilter dan bukan total global ringkasan', async () => {
+      const TWO_ITEMS = [
+        {
+          menuId: 1,
+          nama: 'Nasi Goreng',
+          kategoriNama: 'Makanan',
+          qty: 10,
+          hargaSatuan: 15000,
+          hpp: 10000,
+          total: 150000,
+          modal: 100000,
+          laba: 50000,
+          marginPersen: 33,
+        },
+        {
+          menuId: 2,
+          nama: 'Es Teh Manis',
+          kategoriNama: 'Minuman',
+          qty: 5,
+          hargaSatuan: 6000,
+          hpp: 3000,
+          total: 30000,
+          modal: 15000,
+          laba: 15000,
+          marginPersen: 50,
+        },
+      ]
+
+      vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+        if (url === '/api/laporan/penjualan') {
+          return {
+            data: {
+              code: 200,
+              status: 'SUCCESS',
+              data: {
+                jumlahTransaksi: 15,
+                penjualanBersih: 180000,
+                totalModal: 115000,
+                laba: 65000,
+                marginPersen: 36,
+              },
+            },
+          }
+        }
+        if (url === '/api/laporan/penjualan/item') {
+          return { data: { code: 200, status: 'SUCCESS', data: TWO_ITEMS } }
+        }
+        return { data: { code: 200, status: 'SUCCESS', data: [] } }
+      })
+
+      const screen = await render(<LaporanLabaKotorPage />)
+      await expect.element(screen.getByText('Es Teh Manis')).toBeInTheDocument()
+
+      await userEvent.fill(screen.getByPlaceholder(/Cari/i), 'Teh')
+      await expect
+        .poll(() => screen.container.querySelector('tbody')?.textContent || '')
+        .not.toContain('Nasi Goreng')
+
+      const tfoot = screen.container.querySelector('tfoot')
+      expect(tfoot?.textContent).toContain('30.000')
+      expect(tfoot?.textContent).toContain('15.000')
+      expect(tfoot?.textContent).not.toContain('180.000')
+      expect(tfoot?.textContent).not.toContain('65.000')
+    })
+
     it('menonaktifkan tombol Ekspor saat ringkasan nol dan daftar item kosong (#344)', async () => {
       vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
         if (url === '/api/laporan/penjualan') {

@@ -39,20 +39,12 @@ interface PenjualanItemTabProps {
   isAdmin: boolean
   isLoading: boolean
   filteredItems: BarisPenjualanItem[]
-  summaryPenjualanBersih: number
-  summaryTotalModal: number
-  summaryLaba: number
-  summaryMargin: number
 }
 
 export function PenjualanItemTab({
   isAdmin,
   isLoading,
   filteredItems,
-  summaryPenjualanBersih,
-  summaryTotalModal,
-  summaryLaba,
-  summaryMargin,
 }: PenjualanItemTabProps) {
   return (
     <TabsContent value='item' className='space-y-4'>
@@ -165,38 +157,45 @@ export function PenjualanItemTab({
                 })
               )}
             </TableBody>
-            {filteredItems.length > 0 && (
-              <TableFooter className='bg-muted/50 font-bold border-t border-border'>
-                <TableRow>
-                  <TableCell colSpan={3} className='text-right text-xs uppercase tracking-wider text-muted-foreground'>
-                    {isAdmin ? 'Total:' : 'Total / Rata-rata:'}
-                  </TableCell>
-                  <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                    {formatNumber(filteredItems.reduce((acc, i) => acc + (i.qty || 0), 0))}
-                  </TableCell>
-                  <TableCell className='text-right font-mono text-xs text-muted-foreground'>-</TableCell>
-                  {!isAdmin && (
+            {filteredItems.length > 0 && (() => {
+              const fQty = filteredItems.reduce((acc, i) => acc + (i.qty || 0), 0)
+              const fOmset = filteredItems.reduce((acc, i) => acc + getItemOmset(i), 0)
+              const fModal = filteredItems.reduce((acc, i) => acc + getItemModal(i), 0)
+              const fLaba = filteredItems.reduce((acc, i) => acc + getItemLaba(i), 0)
+              const fMargin = fOmset > 0 ? Math.round((fLaba / fOmset) * 100) : 0
+              return (
+                <TableFooter className='bg-muted/50 font-bold border-t border-border'>
+                  <TableRow>
+                    <TableCell colSpan={3} className='text-right text-xs uppercase tracking-wider text-muted-foreground'>
+                      {isAdmin ? 'Total:' : 'Total / Rata-rata:'}
+                    </TableCell>
+                    <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                      {formatNumber(fQty)}
+                    </TableCell>
                     <TableCell className='text-right font-mono text-xs text-muted-foreground'>-</TableCell>
-                  )}
-                  <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                    {formatRupiah(summaryPenjualanBersih)}
-                  </TableCell>
-                  {!isAdmin && (
-                    <>
-                      <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                        {formatRupiah(summaryTotalModal)}
-                      </TableCell>
-                      <TableCell className='text-right font-mono text-xs tabular-nums text-blue-600 dark:text-blue-400'>
-                        {formatRupiah(summaryLaba)}
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-xs font-semibold tabular-nums text-primary'>
-                        {summaryMargin}%
-                      </TableCell>
-                    </>
-                  )}
-                </TableRow>
-              </TableFooter>
-            )}
+                    {!isAdmin && (
+                      <TableCell className='text-right font-mono text-xs text-muted-foreground'>-</TableCell>
+                    )}
+                    <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                      {formatRupiah(fOmset)}
+                    </TableCell>
+                    {!isAdmin && (
+                      <>
+                        <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                          {formatRupiah(fModal)}
+                        </TableCell>
+                        <TableCell className='text-right font-mono text-xs tabular-nums text-blue-600 dark:text-blue-400'>
+                          {formatRupiah(fLaba)}
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-xs font-semibold tabular-nums text-primary'>
+                          {fMargin}%
+                        </TableCell>
+                      </>
+                    )}
+                  </TableRow>
+                </TableFooter>
+              )
+            })()}
           </Table>
         </CardContent>
       </Card>
@@ -208,22 +207,12 @@ interface PenjualanKategoriTabProps {
   isAdmin: boolean
   isLoading: boolean
   filteredKategoris: BarisPenjualanKategori[]
-  kategorisTotalQty: number
-  summaryPenjualanBersih: number
-  summaryTotalModal: number
-  summaryLaba: number
-  summaryMargin: number
 }
 
 export function PenjualanKategoriTab({
   isAdmin,
   isLoading,
   filteredKategoris,
-  kategorisTotalQty,
-  summaryPenjualanBersih,
-  summaryTotalModal,
-  summaryLaba,
-  summaryMargin,
 }: PenjualanKategoriTabProps) {
   return (
     <TabsContent value='kategori' className='space-y-4'>
@@ -309,34 +298,41 @@ export function PenjualanKategoriTab({
                 ))
               )}
             </TableBody>
-            {filteredKategoris.length > 0 && (
-              <TableFooter className='bg-muted/50 font-bold border-t border-border'>
-                <TableRow>
-                  <TableCell colSpan={3} className='text-right text-xs uppercase tracking-wider text-muted-foreground'>
-                    {isAdmin ? 'Total:' : 'Total / Rata-rata:'}
-                  </TableCell>
-                  <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                    {formatNumber(kategorisTotalQty)}
-                  </TableCell>
-                  <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                    {formatRupiah(summaryPenjualanBersih)}
-                  </TableCell>
-                  {!isAdmin && (
-                    <>
-                      <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
-                        {formatRupiah(summaryTotalModal)}
-                      </TableCell>
-                      <TableCell className='text-right font-mono text-xs tabular-nums text-blue-600 dark:text-blue-400'>
-                        {formatRupiah(summaryLaba)}
-                      </TableCell>
-                      <TableCell className='text-center font-mono text-xs font-semibold tabular-nums text-primary'>
-                        {summaryMargin}%
-                      </TableCell>
-                    </>
-                  )}
-                </TableRow>
-              </TableFooter>
-            )}
+            {filteredKategoris.length > 0 && (() => {
+              const fQty = filteredKategoris.reduce((acc, k) => acc + (k.qty || 0), 0)
+              const fOmset = filteredKategoris.reduce((acc, k) => acc + getKatOmset(k), 0)
+              const fModal = filteredKategoris.reduce((acc, k) => acc + getKatModal(k), 0)
+              const fLaba = filteredKategoris.reduce((acc, k) => acc + getKatLaba(k), 0)
+              const fMargin = fOmset > 0 ? Math.round((fLaba / fOmset) * 100) : 0
+              return (
+                <TableFooter className='bg-muted/50 font-bold border-t border-border'>
+                  <TableRow>
+                    <TableCell colSpan={3} className='text-right text-xs uppercase tracking-wider text-muted-foreground'>
+                      {isAdmin ? 'Total:' : 'Total / Rata-rata:'}
+                    </TableCell>
+                    <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                      {formatNumber(fQty)}
+                    </TableCell>
+                    <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                      {formatRupiah(fOmset)}
+                    </TableCell>
+                    {!isAdmin && (
+                      <>
+                        <TableCell className='text-right font-mono text-xs tabular-nums text-foreground'>
+                          {formatRupiah(fModal)}
+                        </TableCell>
+                        <TableCell className='text-right font-mono text-xs tabular-nums text-blue-600 dark:text-blue-400'>
+                          {formatRupiah(fLaba)}
+                        </TableCell>
+                        <TableCell className='text-center font-mono text-xs font-semibold tabular-nums text-primary'>
+                          {fMargin}%
+                        </TableCell>
+                      </>
+                    )}
+                  </TableRow>
+                </TableFooter>
+              )
+            })()}
           </Table>
         </CardContent>
       </Card>

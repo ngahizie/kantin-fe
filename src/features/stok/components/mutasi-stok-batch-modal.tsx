@@ -291,9 +291,32 @@ export const MutasiStokBatchModal: React.FC<MutasiStokBatchModalProps> = ({
       onSuccess?.()
       handleOpenChange(false)
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string }
+      const axiosErr = err as {
+        response?: { data?: { message?: string } }
+        message?: string
+        succeededMenuIds?: number[]
+      }
       const rawMsg = axiosErr.response?.data?.message || axiosErr.message || ''
-      toast.error(sanitizeStokErrorMessage(rawMsg, 'Gagal menyimpan mutasi stok batch'))
+      const cleanErrMsg = sanitizeStokErrorMessage(rawMsg, 'Gagal menyimpan mutasi stok batch')
+      const succeededIds = Array.isArray(axiosErr.succeededMenuIds)
+        ? new Set(axiosErr.succeededMenuIds)
+        : null
+      if (succeededIds && succeededIds.size > 0) {
+        setBatchItems((prev) => prev.filter((it) => !succeededIds.has(it.menuId)))
+        setReferensiId((prev) => {
+          const match = prev.match(/^(.*)-R(\d+)$/)
+          if (match) {
+            return `${match[1]}-R${Number(match[2]) + 1}`
+          }
+          return `${prev}-R2`
+        })
+        onSuccess?.()
+        toast.warning(
+          `${succeededIds.size} item sudah tersimpan dan dikeluarkan dari daftar; sisa item gagal: ${cleanErrMsg}`
+        )
+      } else {
+        toast.error(cleanErrMsg)
+      }
     } finally {
       submitLockRef.current = false
       setIsSubmitting(false)
