@@ -67,12 +67,14 @@ export function RefundOrangTuaModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <RefundOrangTuaFormContent
-        key={siswa.siswa_id}
-        siswa={siswa}
-        onOpenChange={onOpenChange}
-        onRefundSuccess={onRefundSuccess}
-      />
+      {open && (
+        <RefundOrangTuaFormContent
+          key={siswa.siswa_id}
+          siswa={siswa}
+          onOpenChange={onOpenChange}
+          onRefundSuccess={onRefundSuccess}
+        />
+      )}
     </Dialog>
   )
 }

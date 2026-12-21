@@ -135,6 +135,7 @@ Konfigurasi lingkungan didefinisikan pada berkas `.env`:
 |---|---|---|---|---|
 | `VITE_API_URL` | String | Ya | `http://localhost:8082` | Endpoint API server backend transaksi kantin-be |
 | `VITE_USE_MOCK` | Boolean | Ya | `false` | Status aktivasi mock layer API lokal |
+| `VITE_DEFAULT_SEKOLAH_ID` | Number | Tidak | `10` | ID sekolah bawaan untuk payload login multi-tenant |
 | `VITE_APP_NAME` | String | Tidak | `Kantin Cashless` | Nama aplikasi pada judul antarmuka |
 
 ---

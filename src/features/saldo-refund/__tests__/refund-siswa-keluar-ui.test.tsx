@@ -148,4 +148,43 @@ describe('RefundSiswaKeluarPage Kontrol Akses Peran (REF-01)', () => {
       )
     })
   })
+
+  it('mereset form dan agreement saat RefundOrangTuaModal ditutup lalu dibuka ulang untuk siswa yang sama', async () => {
+    useAuthStore.getState().auth.setUser({
+      userId: '3',
+      nama: 'Bendahara Sekolah',
+      email: 'bendahara@skoolia.id',
+      username: 'bendahara10',
+      sekolahId: 10,
+      sekolahNama: 'PAUD SKOOLIA',
+      roles: ['ROLE_BENDAHARA'],
+      currentRole: 'bendahara',
+    })
+
+    const screen = await render(<RefundSiswaKeluarPage />)
+    await userEvent.click(screen.getByRole('button', { name: /Kembalikan ke Ortu/i }))
+
+    const catatanInput = screen.getByLabelText(/Catatan \/ Berita Acara Refund/i)
+    await userEvent.fill(catatanInput, 'Catatan lama yang harus direset')
+    const agreementCheckbox = screen.getByRole('checkbox')
+    await userEvent.click(agreementCheckbox)
+
+    await expect
+      .element(catatanInput)
+      .toHaveValue('Catatan lama yang harus direset')
+    await expect.element(agreementCheckbox).toBeChecked()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Batal$/i }))
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /Kembalikan ke Ortu/i }))
+
+    await expect
+      .element(screen.getByLabelText(/Catatan \/ Berita Acara Refund/i))
+      .toHaveValue('Pengembalian sisa saldo kelulusan/nonaktif Rudi Lulus')
+    await expect.element(screen.getByRole('checkbox')).not.toBeChecked()
+    await expect
+      .element(screen.getByRole('button', { name: /Proses Refund/i }))
+      .toBeDisabled()
+  })
 })

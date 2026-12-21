@@ -1,7 +1,9 @@
 import type { KnipConfig } from 'knip'
 
 const config: KnipConfig = {
-  ignore: ['src/components/ui/**'],
+  ignoreIssues: {
+    'src/components/ui/**': ['exports', 'types'],
+  },
 }
 
 export default config
