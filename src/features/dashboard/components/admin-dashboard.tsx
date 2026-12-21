@@ -93,8 +93,8 @@ export const AdminDashboard: React.FC = () => {
           siswaApi.getList({ batas: 1000 }, { silent: true, skipToast: true }),
           typeof laporanApi?.getRiwayatTransaksiKeseluruhan === 'function'
             ? laporanApi.getRiwayatTransaksiKeseluruhan({
-                dariTanggal: startDateStr,
-                sampaiTanggal: endDateStr,
+                dari: `${startDateStr}T00:00:00+07:00`,
+                sampai: `${endDateStr}T23:59:59+07:00`,
                 batas: 1000,
               })
             : Promise.resolve([]),

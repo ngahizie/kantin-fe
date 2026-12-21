@@ -91,8 +91,8 @@ export const BendaharaDashboard: React.FC = () => {
           typeof laporanApi.getSaldoMengendap === 'function' ? laporanApi.getSaldoMengendap() : Promise.resolve(null),
           typeof laporanApi.getRiwayatTransaksiKeseluruhan === 'function'
             ? laporanApi.getRiwayatTransaksiKeseluruhan({
-                dariTanggal: startDateStr,
-                sampaiTanggal: endDateStr,
+                dari: `${startDateStr}T00:00:00+07:00`,
+                sampai: `${endDateStr}T23:59:59+07:00`,
                 batas: 1000,
               })
             : Promise.resolve([]),

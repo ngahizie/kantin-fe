@@ -341,7 +341,7 @@ export function LaporanLabaKotorPage() {
               <LaporanExportButton
                 onExportExcel={handleExportExcel}
                 onExportPdf={handleExportPdf}
-                disabled={isLoading || !ringkasan}
+                disabled={isLoading || !ringkasan || filteredItems.length === 0}
               />
             </div>
           </div>
