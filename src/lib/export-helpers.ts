@@ -18,7 +18,7 @@ export function getSchoolProfile(): SchoolProfile {
     const sekolahId = user?.sekolahId
     const name = user?.sekolahNama || 'Kantin SKOOLIA'
     const address = ''
-    const logoBase64 = getSchoolLogoBase64(sekolahId, name)
+    const logoBase64 = getSchoolLogoBase64(sekolahId)
     return { name, address, logoBase64 }
   } catch {
     return {
