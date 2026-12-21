@@ -50,16 +50,22 @@ describe('Pengaturan Operasional Kantin Schema', () => {
     }
   })
 
-  it('gagal jika durasi foto di luar batas 1 sampai 10 detik', () => {
+  it('gagal jika durasi foto di luar batas 1 sampai 60 detik', () => {
     const tooLow = pengaturanKantinSchema.safeParse({
       ...validData,
       durasiFotoDetik: 0,
     })
     expect(tooLow.success).toBe(false)
 
+    const atMax = pengaturanKantinSchema.safeParse({
+      ...validData,
+      durasiFotoDetik: 60,
+    })
+    expect(atMax.success).toBe(true)
+
     const tooHigh = pengaturanKantinSchema.safeParse({
       ...validData,
-      durasiFotoDetik: 15,
+      durasiFotoDetik: 61,
     })
     expect(tooHigh.success).toBe(false)
   })

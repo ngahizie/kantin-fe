@@ -335,4 +335,40 @@ describe('Laporan Penjualan & Laba Kotor UI vs Kontrak BE #291', () => {
     await expect.element(screen.getByText('Data Penjualan Titik Kasir Belum Berhasil Dimuat')).toBeInTheDocument()
     await expect.element(screen.getByRole('button', { name: /Muat Ulang Kasir/i })).toBeInTheDocument()
   })
+
+  it('menyembunyikan TableFooter total pada tab Per Kategori saat hasil pencarian kosong', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/api/laporan/penjualan') {
+        return { data: { code: 200, status: 'SUCCESS', data: BE_SUMMARY } }
+      }
+      if (url === '/api/laporan/penjualan/item') {
+        return { data: { code: 200, status: 'SUCCESS', data: BE_ITEMS } }
+      }
+      if (url === '/api/laporan/penjualan/kategori') {
+        return { data: { code: 200, status: 'SUCCESS', data: BE_CATEGORIES } }
+      }
+      if (url === '/api/laporan/penjualan/kasir') {
+        return { data: { code: 200, status: 'SUCCESS', data: BE_KASIRS } }
+      }
+      if (url === '/api/laporan/penjualan/titik' || url === '/api/laporan/penjualan/petugas') {
+        return { data: { code: 200, status: 'SUCCESS', data: [] } }
+      }
+      if (url === '/api/katalog/kategori' || url === '/api/katalog/menu') {
+        return { data: { code: 200, status: 'SUCCESS', data: [] } }
+      }
+      throw new Error(`Unexpected GET ${url}`)
+    })
+
+    const screen = await render(<LaporanPenjualanPage />)
+
+    await userEvent.click(screen.getByRole('tab', { name: /Per Kategori/i }))
+    await expect.element(screen.getByText('Makanan Berat')).toBeInTheDocument()
+    await expect.element(screen.getByText('Total / Rata-rata:')).toBeInTheDocument()
+
+    const searchInput = screen.getByPlaceholder('Cari data laporan...')
+    await userEvent.fill(searchInput, 'TidakAdaKategori999')
+
+    await expect.element(screen.getByText('Makanan Berat')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Total / Rata-rata:')).not.toBeInTheDocument()
+  })
 })
