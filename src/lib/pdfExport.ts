@@ -107,6 +107,91 @@ function resolveColumnAlignment<T>(col: PdfColumn<T>): 'left' | 'center' | 'righ
   return 'left'
 }
 
+const PDF_MARGIN_X = 14
+const PDF_LOGO_OFFSET_RIGHT = 26
+const PDF_LOGO_GAP = 4
+const PDF_META_LINE_HEIGHT = 4
+const PDF_META_ROW_GAP = 0.5
+
+/**
+ * Membungkus teks agar muat di dalam `maxWidth` lalu menggambarnya per baris.
+ * Mengembalikan koordinat Y berikutnya setelah seluruh baris digambar.
+ */
+export function tulisTeksTerbungkus(
+  doc: jsPDF,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number
+): number {
+  const safeMaxWidth = Math.max(maxWidth, 10)
+  const raw = String(text ?? '')
+  if (!raw.trim()) {
+    return y + lineHeight
+  }
+  const lines = doc.splitTextToSize(raw, safeMaxWidth) as string[]
+  const safeLines = Array.isArray(lines) && lines.length > 0 ? lines : [raw]
+  safeLines.forEach((line, idx) => {
+    doc.text(line, x, y + idx * lineHeight)
+  })
+  return y + safeLines.length * lineHeight
+}
+
+/**
+ * Menggambar satu entri metadata `label: value` terbungkus di dalam batas `maxWidth`
+ * dan mengembalikan total tinggi vertikal (termasuk jarak antar baris).
+ */
+function drawMetadataEntry(
+  doc: jsPDF,
+  key: string,
+  value: string | number | undefined | null,
+  x: number,
+  y: number,
+  maxWidth: number
+): number {
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(18, 52, 99) // Navy
+  const label = `${key}: `
+  const labelWidth = doc.getTextWidth(label)
+  const valueStr = String(value ?? '')
+
+  if (maxWidth - labelWidth < 22) {
+    let nextY = tulisTeksTerbungkus(
+      doc,
+      label.trimEnd(),
+      x,
+      y,
+      maxWidth,
+      PDF_META_LINE_HEIGHT
+    )
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(15, 23, 42)
+    nextY = tulisTeksTerbungkus(
+      doc,
+      valueStr,
+      x,
+      nextY,
+      maxWidth,
+      PDF_META_LINE_HEIGHT
+    )
+    return nextY - y + PDF_META_ROW_GAP
+  }
+
+  doc.text(label, x, y)
+  doc.setFont('helvetica', 'normal')
+  doc.setTextColor(15, 23, 42)
+  const nextY = tulisTeksTerbungkus(
+    doc,
+    valueStr,
+    x + labelWidth,
+    y,
+    maxWidth - labelWidth,
+    PDF_META_LINE_HEIGHT
+  )
+  return nextY - y + PDF_META_ROW_GAP
+}
+
 /**
  * Menggambar Kop Resmi dan Informasi Metadata sesuai template Navy #123463
  */
@@ -120,6 +205,8 @@ function drawHeaderAndMetadata(
   customSchoolLogoBase64?: string
 ): number {
   const pageWidth = doc.internal.pageSize.getWidth()
+  const headerMaxWidth =
+    pageWidth - PDF_MARGIN_X - PDF_LOGO_OFFSET_RIGHT - PDF_LOGO_GAP
   let y = 14
   const profile = getSchoolProfile()
 
@@ -132,7 +219,7 @@ function drawHeaderAndMetadata(
 
   // Baris 1: Judul Laporan (Navy #123463)
   try {
-    doc.addImage(finalLogo, 'PNG', pageWidth - 26, 8, 14, 14)
+    doc.addImage(finalLogo, 'PNG', pageWidth - PDF_LOGO_OFFSET_RIGHT, 8, 14, 14)
   } catch (_e) {
     // Abaikan jika tidak didukung di lingkungan uji
   }
@@ -140,27 +227,28 @@ function drawHeaderAndMetadata(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   doc.setTextColor(18, 52, 99) // Navy #123463
-  doc.text(finalTitle, 14, y)
-  y += 6
+  y = tulisTeksTerbungkus(doc, finalTitle, PDF_MARGIN_X, y, headerMaxWidth, 6)
 
   // Baris 2: Nama Sekolah (Navy #123463)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
   doc.setTextColor(18, 52, 99)
-  doc.text(finalSchool, 14, y)
-  y += 5
+  y = tulisTeksTerbungkus(doc, finalSchool, PDF_MARGIN_X, y, headerMaxWidth, 5)
 
   // Baris 3: Alamat Sekolah / Subjudul
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5)
-  doc.setTextColor(100, 116, 139) // Slate-500
-  doc.text(finalAddress, 14, y)
-  y += 6
+  if (finalAddress.trim()) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(100, 116, 139) // Slate-500
+    y = tulisTeksTerbungkus(doc, finalAddress, PDF_MARGIN_X, y, headerMaxWidth, 4) + 2
+  } else {
+    y = Math.max(y + 2, 25)
+  }
 
   // Garis Pemisah Kop (Separator line)
   doc.setDrawColor(203, 213, 225) // Slate-300
   doc.setLineWidth(0.4)
-  doc.line(14, y, pageWidth - 14, y)
+  doc.line(PDF_MARGIN_X, y, pageWidth - PDF_MARGIN_X, y)
   y += 5
 
   // Metadata / Parameter Laporan
@@ -171,37 +259,49 @@ function drawHeaderAndMetadata(
 
     if (entries.length > 0) {
       doc.setFontSize(8)
-      const col1X = 14
+      const col1X = PDF_MARGIN_X
       const col2X = pageWidth / 2 + 5
+      const colGap = 6
       const isTwoColumn = entries.length > 2 && pageWidth > 180
+      const col1MaxWidth = isTwoColumn
+        ? col2X - colGap - col1X
+        : pageWidth - PDF_MARGIN_X * 2
+      const col2MaxWidth = pageWidth - PDF_MARGIN_X - col2X
 
-      let currentMetaY = y
-      entries.forEach(([key, value], idx) => {
-        const useCol2 = isTwoColumn && idx >= Math.ceil(entries.length / 2)
-        const posX = useCol2 ? col2X : col1X
-        const posY = useCol2
-          ? y + (idx - Math.ceil(entries.length / 2)) * 4.5
-          : currentMetaY
-
-        doc.setFont('helvetica', 'bold')
-        doc.setTextColor(18, 52, 99) // Navy
-        const label = `${key}: `
-        doc.text(label, posX, posY)
-
-        const labelWidth = doc.getTextWidth(label)
-        doc.setFont('helvetica', 'normal')
-        doc.setTextColor(15, 23, 42)
-        doc.text(String(value), posX + labelWidth, posY)
-
-        if (!useCol2) {
-          currentMetaY += 4.5
+      let metaY = y
+      if (isTwoColumn) {
+        const half = Math.ceil(entries.length / 2)
+        for (let row = 0; row < half; row++) {
+          const [leftKey, leftVal] = entries[row]
+          const leftHeight = drawMetadataEntry(
+            doc,
+            leftKey,
+            leftVal,
+            col1X,
+            metaY,
+            col1MaxWidth
+          )
+          let rightHeight = 0
+          if (row + half < entries.length) {
+            const [rightKey, rightVal] = entries[row + half]
+            rightHeight = drawMetadataEntry(
+              doc,
+              rightKey,
+              rightVal,
+              col2X,
+              metaY,
+              col2MaxWidth
+            )
+          }
+          metaY += Math.max(leftHeight, rightHeight)
         }
-      })
+      } else {
+        for (const [key, value] of entries) {
+          metaY += drawMetadataEntry(doc, key, value, col1X, metaY, col1MaxWidth)
+        }
+      }
 
-      const totalRows = isTwoColumn
-        ? Math.ceil(entries.length / 2)
-        : entries.length
-      y += totalRows * 4.5 + 4
+      y = metaY + 4
     }
   }
 
@@ -433,8 +533,15 @@ export function exportMultiSectionPdf(options: MultiSectionPdfExportOptions) {
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(9.5)
       doc.setTextColor(18, 52, 99) // Navy #123463
-      doc.text(section.sectionTitle, 14, currentY + 4)
-      currentY += 7
+      currentY =
+        tulisTeksTerbungkus(
+          doc,
+          section.sectionTitle,
+          PDF_MARGIN_X,
+          currentY + 4,
+          doc.internal.pageSize.getWidth() - PDF_MARGIN_X * 2,
+          4.2
+        ) + 0.8
     }
 
     const columnStyles: Record<number, { halign: 'left' | 'center' | 'right' }> = {}
