@@ -3,3 +3,14 @@ allowBuilds:
   esbuild: true
 onlyBuiltDependencies:
   - esbuild
+# Override dependensi (SEC-01). Sejak pnpm 11, field `pnpm.overrides` di
+# package.json TIDAK lagi dibaca — pnpm mengabaikannya dan `pnpm install`/`pnpm dev`
+# menolak jalan (ERR_PNPM_VERIFY_DEPS_BEFORE_RUN). Pengaturan pnpm kini tinggal di
+# pnpm-workspace.yaml (https://pnpm.io/settings).
+overrides:
+  seroval: ">=1.5.3"
+  axios: "^1.15.1"
+  dompurify: ">=3.5.0"
+  postcss: ">=8.5.18"
+  nanoid: ">=3.3.18"
+  source-map-js: ">=1.2.2"
