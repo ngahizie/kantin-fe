@@ -88,11 +88,14 @@ interface DashboardBarChartProps<T extends object> {
 }
 
 function formatRupiahYAxis(value: number): string {
-  if (value === 0) return 'Rp 0'
-  if (value >= 1_000_000) {
+  if (!Number.isFinite(value) || value === 0) return 'Rp 0'
+  if (Math.abs(value) >= 1_000_000) {
     return `Rp ${formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })} jt`
   }
-  return `Rp ${formatNumber(value / 1_000)} rb`
+  if (Math.abs(value) >= 1_000) {
+    return `Rp ${formatNumber(value / 1_000, { maximumFractionDigits: 1 })} rb`
+  }
+  return `Rp ${formatNumber(value, { maximumFractionDigits: 0 })}`
 }
 
 export function DashboardBarChart<T extends object>({
@@ -108,7 +111,7 @@ export function DashboardBarChart<T extends object>({
           data={data}
           maxBarSize={56}
           barCategoryGap='16%'
-          margin={{ top: 10, right: 8, left: 4, bottom: 4 }}
+          margin={{ top: 14, right: 8, left: 4, bottom: 4 }}
         >
           <CartesianGrid strokeDasharray='3 3' className='stroke-border' vertical={false} />
           <XAxis
@@ -120,11 +123,12 @@ export function DashboardBarChart<T extends object>({
             dy={6}
           />
           <YAxis
+            width={72}
             stroke='#888888'
             fontSize={11}
             tickLine={false}
             axisLine={false}
-            allowDecimals={yAxisFormat === 'integer' ? false : undefined}
+            allowDecimals={false}
             tickFormatter={yAxisFormat === 'rupiah' ? formatRupiahYAxis : undefined}
           />
           <RechartsTooltip
