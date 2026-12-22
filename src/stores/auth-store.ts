@@ -150,11 +150,11 @@ export const useAuthStore = create<AuthState>()((set, get) => {
       setAccessToken: (accessToken) => {
         if (accessToken) {
           setCookie(ACCESS_TOKEN_COOKIE, JSON.stringify(accessToken))
-          localStorage.setItem(ACCESS_TOKEN_STORAGE, accessToken)
         } else {
           removeCookie(ACCESS_TOKEN_COOKIE)
-          localStorage.removeItem(ACCESS_TOKEN_STORAGE)
         }
+        // Jangan duplikasi JWT ke localStorage (SEC-03); hapus sisa token lama bila ada.
+        localStorage.removeItem(ACCESS_TOKEN_STORAGE)
         set((state) => ({ ...state, auth: { ...state.auth, accessToken } }))
       },
 

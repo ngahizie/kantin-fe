@@ -196,6 +196,17 @@ describe('useAuthStore', () => {
     postSpy.mockRestore()
   })
 
+  it('setAccessToken tidak menduplikasi token ke localStorage dan membersihkan sisa lama (SEC-03)', async () => {
+    const useAuthStore = await importAuthStore()
+    localStorage.setItem('kantin_token', 'stale-legacy-token')
+
+    useAuthStore.getState().auth.setAccessToken('fresh-cookie-token')
+
+    expect(useAuthStore.getState().auth.accessToken).toBe('fresh-cookie-token')
+    expect(localStorage.getItem('kantin_token')).toBeNull()
+    expect(document.cookie).toContain('kantin_access_token=')
+  })
+
   it('verifySession mengembalikan true saat token masih sah di server (200 OK) (#219)', async () => {
     const useAuthStore = await importAuthStore()
     const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValueOnce({

@@ -113,22 +113,23 @@ apiClient.interceptors.request.use(
       return config
     }
 
-    let token =
-      (typeof localStorage !== 'undefined'
-        ? localStorage.getItem('kantin_token')
-        : null) ||
-      (typeof sessionStorage !== 'undefined'
-        ? sessionStorage.getItem('kantin_token')
-        : null)
-    if (!token) {
-      const cookieVal = getCookie('kantin_access_token')
-      if (cookieVal) {
-        try {
-          token = JSON.parse(cookieVal)
-        } catch {
-          token = cookieVal
-        }
+    let token: string | null = null
+    const cookieVal = getCookie('kantin_access_token')
+    if (cookieVal) {
+      try {
+        token = JSON.parse(cookieVal)
+      } catch {
+        token = cookieVal
       }
+    }
+    if (!token) {
+      token =
+        (typeof localStorage !== 'undefined'
+          ? localStorage.getItem('kantin_token')
+          : null) ||
+        (typeof sessionStorage !== 'undefined'
+          ? sessionStorage.getItem('kantin_token')
+          : null)
     }
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
