@@ -138,12 +138,12 @@ export function buildRiwayatReceiptHtml(
     body {
       font-family: 'Courier New', Courier, monospace, sans-serif;
       font-size: 11px; line-height: 1.4; color: #000; background: #fff;
-      width: 72mm; margin: 0 auto; padding: 2mm 0;
+      width: 72mm; margin: 0 auto; padding: 2mm 0; overflow-wrap: anywhere;
     }
     .header { text-align: center; padding-bottom: 8px; border-bottom: 1px dashed #000; }
     .store-name { font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
     .sub-title { font-size: 9px; color: #333; margin-top: 2px; font-weight: bold; text-transform: uppercase; }
-    .ref-badge { display: inline-block; margin-top: 6px; padding: 2px 8px; font-size: 11px; font-weight: bold; border: 1px solid #000; border-radius: 4px; background: #f8fafc; }
+    .ref-badge { display: inline-block; margin-top: 6px; padding: 2px 8px; font-size: 11px; font-weight: bold; border: 1px solid #000; border-radius: 4px; background: #f8fafc; word-break: break-all; }
     .info-section { padding: 8px 0; border-bottom: 1px dashed #000; font-size: 11px; }
     .info-row { display: flex; justify-content: space-between; margin-bottom: 3px; }
     .info-label { color: #444; }
