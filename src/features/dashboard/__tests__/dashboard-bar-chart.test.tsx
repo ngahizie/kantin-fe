@@ -12,6 +12,7 @@ import {
 
 const capturedProps = vi.hoisted(() => ({
   barChartProps: null as Record<string, unknown> | null,
+  yAxisProps: null as Record<string, unknown> | null,
   bars: [] as Array<Record<string, unknown>>,
 }))
 
@@ -32,7 +33,10 @@ vi.mock('recharts', () => ({
     return null
   },
   XAxis: () => null,
-  YAxis: () => null,
+  YAxis: (props: Record<string, unknown>) => {
+    capturedProps.yAxisProps = props
+    return null
+  },
   CartesianGrid: () => null,
   Tooltip: () => null,
 }))
@@ -68,9 +72,20 @@ describe('DashboardBarChart & DashboardChartTooltip (Issue #275)', () => {
 
     expect(capturedProps.barChartProps?.maxBarSize).toBe(56)
     expect(capturedProps.barChartProps?.barCategoryGap).toBe('16%')
+    expect(capturedProps.yAxisProps?.width).toBe(72)
+    expect(capturedProps.yAxisProps?.allowDecimals).toBe(false)
     expect(capturedProps.bars).toHaveLength(1)
     expect(capturedProps.bars[0].fill).toBe(CATEGORY_COLORS[0])
     expect(capturedProps.bars[0].radius).toEqual([6, 6, 0, 0])
+
+    const tickFormatter = capturedProps.yAxisProps?.tickFormatter as (
+      v: number
+    ) => string
+    expect(tickFormatter(0)).toBe('Rp 0')
+    expect(tickFormatter(4)).toBe('Rp 4')
+    expect(tickFormatter(500)).toBe('Rp 500')
+    expect(tickFormatter(50_000)).toBe('Rp 50 rb')
+    expect(tickFormatter(1_500_000)).toBe('Rp 1,5 jt')
   })
 
   it('DashboardChartTooltip merender header hari, daftar seri dengan warna, dan baris total', async () => {
