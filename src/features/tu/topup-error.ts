@@ -1,43 +1,5 @@
+import { sanitizeBusinessMessage } from '@/lib/error-sanitizer'
 import { getRateLimitMessage } from '@/lib/validation-error'
-
-const SENSITIVE_TOPUP_PATTERNS = [
-  /psql/i,
-  /sqlstate/i,
-  /syntax error/i,
-  /foreign\s*key/i,
-  /unique\s*constraint/i,
-  /duplicate\s*key/i,
-  /hibernate/i,
-  /exception/i,
-  /stack\s*trace/i,
-  /connection\s+refused/i,
-  /internal\s+server\s+error/i,
-  /org\.spring/i,
-  /java\./i,
-  /at\s+com\./i,
-]
-
-function sanitizeSafeBusinessMessage(rawMessage: string): string {
-  const trimmed = rawMessage.trim()
-  if (!trimmed) return ''
-
-  for (const pattern of SENSITIVE_TOPUP_PATTERNS) {
-    if (pattern.test(trimmed)) {
-      return ''
-    }
-  }
-
-  const cleaned = trimmed
-    .replace(/\s*\((?:PRD|BE)[^)]*\)/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-
-  if (!cleaned) return ''
-  if (cleaned.length > 150) {
-    return cleaned.slice(0, 147) + '...'
-  }
-  return cleaned
-}
 
 /**
  * Sanitasi pesan error transaksi top-up tunai agar aman dari verbose error disclosure
@@ -78,7 +40,7 @@ export function sanitizeTopupErrorMessage(
     return 'Data siswa tidak ditemukan di sistem.'
   }
   if (status === 429) {
-    const safeRateMsg = sanitizeSafeBusinessMessage(rawMessage)
+    const safeRateMsg = sanitizeBusinessMessage(rawMessage)
     if (safeRateMsg && !/^too many requests$/i.test(safeRateMsg)) {
       return safeRateMsg
     }
@@ -87,12 +49,12 @@ export function sanitizeTopupErrorMessage(
   if (status === 409) {
     // Pertahankan pesan bisnis yang aman dari BE (mis. melebihi batas saldo maksimum #533),
     // namun tetap fallback ke pesan duplikat standar bila pesan kosong atau mengandung detail internal.
-    const safeConflictMsg = sanitizeSafeBusinessMessage(rawMessage)
+    const safeConflictMsg = sanitizeBusinessMessage(rawMessage)
     return (
       safeConflictMsg ||
       'Transaksi pengisian saldo dengan nomor bukti ini sudah pernah diproses.'
     )
   }
 
-  return sanitizeSafeBusinessMessage(rawMessage) || fallback
+  return sanitizeBusinessMessage(rawMessage) || fallback
 }

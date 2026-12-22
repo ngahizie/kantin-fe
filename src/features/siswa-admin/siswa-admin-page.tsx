@@ -371,7 +371,7 @@ export function SiswaAdminPage() {
                               )}
                             </div>
                           ) : (
-                            <Badge variant='outline' className='text-xs text-muted-foreground'>
+                            <Badge variant='outline' className='rounded-full text-xs text-muted-foreground'>
                               Belum Terpasang
                             </Badge>
                           )}
@@ -381,11 +381,11 @@ export function SiswaAdminPage() {
                         </TableCell>
                         <TableCell>
                           {item.aktif ? (
-                            <Badge className='bg-emerald-600/15 text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300'>
+                            <Badge className='rounded-full bg-emerald-600/15 text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300'>
                               Aktif
                             </Badge>
                           ) : (
-                            <Badge variant='destructive' className='bg-destructive/15 text-destructive hover:bg-destructive/20'>
+                            <Badge variant='destructive' className='rounded-full bg-destructive/15 text-destructive hover:bg-destructive/20'>
                               Nonaktif
                             </Badge>
                           )}

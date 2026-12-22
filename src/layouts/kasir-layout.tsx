@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Outlet, Link } from '@tanstack/react-router'
 import {
-  WifiOff,
   Maximize2,
   Minimize2,
   ArrowLeft,
   User,
   LogOut,
 } from 'lucide-react'
+import { OfflineBanner } from '@/components/shared/offline-banner'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth-store'
 import { useRoleStore } from '@/stores/use-role-store'
@@ -72,10 +72,7 @@ export function KasirLayout() {
     >
       {/* Banner Peringatan Offline */}
       {!isOnline && (
-        <div className='flex items-center justify-center gap-2 bg-destructive py-2 text-sm font-semibold text-white animate-pulse'>
-          <WifiOff className='h-4 w-4' />
-          <span>Offline - Transaksi kasir tidak tersedia sampai koneksi pulih</span>
-        </div>
+        <OfflineBanner message='Offline - Transaksi kasir tidak tersedia sampai koneksi pulih' />
       )}
 
       {/* Strip aksen struk/kasir tipis di puncak terminal POS */}

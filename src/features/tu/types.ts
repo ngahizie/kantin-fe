@@ -72,12 +72,6 @@ export interface RawRekapTu {
   [key: string]: unknown
 }
 
-export const KNOWN_PETUGAS_MAP: Record<number, { nama: string; nip?: string }> = {
-  1: { nama: 'Andika Pratama (Petugas TU 1)', nip: '198805122011011002' },
-  2: { nama: 'Sri Wahyuni (Petugas TU)', nip: '199203152018012003' },
-  6: { nama: 'Andika Pratama (TU Sekolah 2)', nip: '199008202015021004' },
-}
-
 /** Menentukan apakah status setoran kas sudah dikonfirmasi bendahara. */
 export function isSetoranConfirmed(status?: string | null): boolean {
   const normalized = (status || '').trim().toUpperCase()
@@ -179,19 +173,14 @@ export function mapRekapSetoranTuItem(
       `SETOR-${tanggal.replace(/-/g, '')}-${petugasId}`
   )
 
-  const knownPetugas = KNOWN_PETUGAS_MAP[petugasId]
   const petugasNama = String(
     raw.petugas_nama ||
       raw.petugasNama ||
-      knownPetugas?.nama ||
       `Petugas TU #${petugasId}`
   )
 
   const petugasNip =
-    (raw.petugas_nip ||
-      raw.petugasNip ||
-      knownPetugas?.nip) ||
-    undefined
+    (raw.petugas_nip || raw.petugasNip) || undefined
 
   const rawRincian: TransaksiTopupDetail[] = Array.isArray(raw.rincian_transaksi)
     ? raw.rincian_transaksi

@@ -2,8 +2,6 @@ import { TableToolbar } from '@/components/data-table'
 import { useState, useEffect, useMemo } from 'react'
 import {
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
   Loader2,
   PackageX,
@@ -12,6 +10,7 @@ import {
   TrendingDown,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PaginationFooter } from '@/components/shared/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -673,49 +672,20 @@ export function LaporanKerugianStokPage({ pageSize = DEFAULT_PAGE_SIZE }: Lapora
 
                 {/* Kontrol Paginasi */}
                 {!isLoading && !isLoadingAllForFilter && totalItems > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-4 py-3">
-                    <div className="text-xs font-medium text-muted-foreground tabular-nums">
-                      Menampilkan{' '}
-                      <span className="font-semibold text-foreground">
-                        {(safeCurrentPage - 1) * safePageSize + 1}–
-                        {Math.min(
-                          (safeCurrentPage - 1) * safePageSize + displayedList.length,
-                          totalItems
-                        )}
-                      </span>{' '}
-                      dari <span className="font-semibold text-foreground">{formatNumber(totalItems)}</span> kejadian
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                        Halaman <span className="font-semibold text-foreground">{safeCurrentPage}</span> dari{' '}
-                        <span className="font-semibold text-foreground">{totalDisplayPages}</span>
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          disabled={safeCurrentPage <= 1 || isLoading}
-                          className="h-8 gap-1 text-xs"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                          Sebelumnya
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCurrentPage((p) => Math.min(totalDisplayPages, p + 1))}
-                          disabled={safeCurrentPage >= totalDisplayPages || isLoading}
-                          className="h-8 gap-1 text-xs"
-                        >
-                          Selanjutnya
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
+                  <PaginationFooter
+                    currentPage={safeCurrentPage}
+                    totalPages={totalDisplayPages}
+                    rangeStart={(safeCurrentPage - 1) * safePageSize + 1}
+                    rangeEnd={Math.min(
+                      (safeCurrentPage - 1) * safePageSize + displayedList.length,
+                      totalItems
+                    )}
+                    totalItems={totalItems}
+                    totalItemsLabel={formatNumber(totalItems)}
+                    itemLabel="kejadian"
+                    onPageChange={setCurrentPage}
+                    disabled={isLoading}
+                  />
                 )}
               </CardContent>
             </Card>

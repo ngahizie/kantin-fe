@@ -40,7 +40,7 @@ export function Sidebar({ className }: SidebarProps) {
 
   return (
     <ShadcnSidebar collapsible={collapsible} variant={variant} className={className}>
-      <SidebarHeader className='h-[65px] justify-center bg-white has-border border-b border-sidebar-border dark:bg-sidebar'>
+      <SidebarHeader className='h-[65px] justify-center border-b border-sidebar-border bg-sidebar'>
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
 

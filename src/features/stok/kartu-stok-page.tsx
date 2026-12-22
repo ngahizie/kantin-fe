@@ -4,12 +4,10 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react'
 import { useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { PaginationFooter } from '@/components/shared/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import {
@@ -542,46 +540,16 @@ export function KartuStokPage() {
 
               {/* Pagination Footer */}
               {!isLoadingRiwayat && riwayat.length > 0 && (
-                <div className='p-3.5 border-t border-border flex flex-wrap items-center justify-between gap-2 bg-muted/20'>
-                  <div className='text-xs font-medium text-muted-foreground tabular-nums'>
-                    Menampilkan{' '}
-                    <span className='font-semibold text-foreground'>
-                      {(safeCurrentPage - 1) * PAGE_SIZE + 1}–
-                      {Math.min(safeCurrentPage * PAGE_SIZE, riwayat.length)}
-                    </span>{' '}
-                    dari{' '}
-                    <span className='font-semibold text-foreground'>{riwayat.length}</span>{' '}
-                    transaksi mutasi
-                  </div>
-                  <div className='flex items-center gap-3'>
-                    <span className='text-xs font-medium text-muted-foreground tabular-nums'>
-                      Halaman <span className='font-semibold text-foreground'>{safeCurrentPage}</span> dari{' '}
-                      <span className='font-semibold text-foreground'>{totalPages}</span>
-                    </span>
-                    <div className='flex items-center gap-1.5'>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        disabled={safeCurrentPage === 1}
-                        className='gap-1 h-8 text-xs'
-                      >
-                        <ChevronLeft className='size-3.5' />
-                        Sebelumnya
-                      </Button>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        disabled={safeCurrentPage === totalPages}
-                        className='gap-1 h-8 text-xs'
-                      >
-                        Selanjutnya
-                        <ChevronRight className='size-3.5' />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
+                <PaginationFooter
+                  currentPage={safeCurrentPage}
+                  totalPages={totalPages}
+                  rangeStart={(safeCurrentPage - 1) * PAGE_SIZE + 1}
+                  rangeEnd={Math.min(safeCurrentPage * PAGE_SIZE, riwayat.length)}
+                  totalItems={riwayat.length}
+                  itemLabel='transaksi mutasi'
+                  onPageChange={setCurrentPage}
+                  className='p-3.5'
+                />
               )}
             </CardContent>
           </Card>

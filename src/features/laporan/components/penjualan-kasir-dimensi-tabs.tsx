@@ -54,7 +54,7 @@ export function PenjualanKasirTab({
             size='sm'
             onClick={onRetryKasir}
             disabled={isRetryingKasir}
-            className='h-8 shrink-0 gap-1.5 border-amber-300 bg-white text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-100 dark:hover:bg-amber-800/60'
+            className='h-8 shrink-0 gap-1.5 border-amber-300 bg-background text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-100 dark:hover:bg-amber-800/60'
           >
             {isRetryingKasir ? (
               <Loader2 className='h-3.5 w-3.5 animate-spin' />

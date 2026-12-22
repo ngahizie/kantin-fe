@@ -16,6 +16,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatRupiah, formatTime } from '@/lib/formatters'
+import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
+import { escapeHtml } from '@/lib/utils'
+import { useRoleStore } from '@/stores/use-role-store'
 import { getStoredTopupTransactions } from '../saldo-storage'
 import type { SetoranKasItem, TransaksiTopupDetail } from '../types'
 
@@ -122,14 +125,118 @@ interface SetoranPrintDialogProps {
   setoran: SetoranKasItem | null
 }
 
+function buildSetoranBeritaAcaraHtml(
+  setoran: SetoranKasItem,
+  schoolName: string
+): string {
+  const bendaharaNama = setoran.bendahara_nama || 'Bendahara Sekolah'
+  const uangFisikText =
+    setoran.uang_fisik !== null && setoran.uang_fisik !== undefined
+      ? formatRupiah(setoran.uang_fisik)
+      : 'Belum Dikonfirmasi'
+  const selisihText =
+    setoran.selisih !== null && setoran.selisih !== undefined
+      ? setoran.selisih === 0
+        ? 'Rp 0 (Pas)'
+        : `${setoran.selisih > 0 ? '+' : ''}${formatRupiah(setoran.selisih)}`
+      : '-'
+  const selisihClass =
+    setoran.selisih !== null &&
+    setoran.selisih !== undefined &&
+    setoran.selisih < 0
+      ? 'negative'
+      : ''
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Berita Acara Setoran - ${escapeHtml(setoran.id)}</title>
+  <style>
+    @page { margin: 15mm; size: A4 portrait; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #111; background: #fff; line-height: 1.5; }
+    .container { max-width: 560px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 8px; padding: 24px; }
+    .header { text-align: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 12px; margin-bottom: 16px; }
+    .school { font-size: 15px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+    .subtitle { font-size: 11px; color: #475569; margin-top: 2px; }
+    .title { font-size: 12px; font-weight: bold; margin-top: 8px; }
+    .doc-id { font-family: monospace; font-size: 10px; color: #64748b; margin-top: 2px; }
+    .section { margin-bottom: 14px; }
+    .row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+    .label { color: #475569; }
+    .value { font-weight: 600; text-align: right; }
+    .summary { background: #f8fafc; border-radius: 6px; padding: 12px; font-family: monospace; margin-bottom: 14px; }
+    .summary-total { border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 6px; font-weight: bold; }
+    .negative { color: #b91c1c; }
+    .note { background: #f8fafc; border-radius: 6px; padding: 8px 10px; margin-bottom: 16px; font-size: 11px; }
+    .note-label { font-weight: bold; color: #475569; display: block; margin-bottom: 2px; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; padding-top: 20px; }
+    .sig-line { margin-top: 48px; font-weight: bold; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <img src="/logo.png" alt="Logo Skoolia" style="height: 28px; width: auto; margin-bottom: 6px;" />
+      <div class="school">${escapeHtml(schoolName)}</div>
+      <div class="subtitle">MODUL KANTIN CASHLESS &amp; LAYANAN KAS TU</div>
+      <div class="title">BERITA ACARA PENYERAHAN KAS TOP-UP TUNAI</div>
+      <div class="doc-id">No. Dokumen: ${escapeHtml(setoran.id)}</div>
+    </div>
+
+    <div class="section">
+      <div class="row"><span class="label">Hari, Tanggal:</span><span class="value">${escapeHtml(setoran.tanggal)}</span></div>
+      <div class="row"><span class="label">Petugas TU (Penyetor):</span><span class="value">${escapeHtml(setoran.petugas_nama)}</span></div>
+      <div class="row"><span class="label">Penerima (Bendahara):</span><span class="value">${escapeHtml(bendaharaNama)}</span></div>
+      <div class="row"><span class="label">Total Transaksi Top-up:</span><span class="value">${escapeHtml(setoran.total_transaksi)} Transaksi</span></div>
+    </div>
+
+    <div class="summary">
+      <div class="row"><span>Total Sistem:</span><span><strong>${escapeHtml(formatRupiah(setoran.total_sistem))}</strong></span></div>
+      <div class="row"><span>Total Uang Fisik Disetor:</span><span><strong>${escapeHtml(uangFisikText)}</strong></span></div>
+      <div class="row summary-total"><span>Selisih Kas Fisik:</span><span class="${selisihClass}">${escapeHtml(selisihText)}</span></div>
+    </div>
+
+    ${
+      setoran.catatan
+        ? `<div class="note"><span class="note-label">Catatan Berita Acara:</span><p style="font-style: italic;">${escapeHtml(setoran.catatan)}</p></div>`
+        : ''
+    }
+
+    <div class="signatures">
+      <div>
+        <div class="label">Petugas TU yang Menyerahkan,</div>
+        <div class="sig-line">${escapeHtml(setoran.petugas_nama)}</div>
+      </div>
+      <div>
+        <div class="label">Bendahara yang Menerima,</div>
+        <div class="sig-line">${escapeHtml(bendaharaNama)}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`
+}
+
 export function SetoranPrintDialog({
   open,
   onOpenChange,
   setoran,
 }: SetoranPrintDialogProps) {
+  const schoolName = useRoleStore((s) => s.schoolName) || 'Sekolah'
+
+  const handlePrint = () => {
+    if (!setoran) return
+    printHtmlInHiddenIframe(
+      buildSetoranBeritaAcaraHtml(setoran, schoolName),
+      'berita-acara-setoran-iframe'
+    )
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='sm:max-w-[550px] print:border-none print:p-0'>
+      <DialogContent className='sm:max-w-[550px]'>
         <DialogHeader>
           <DialogTitle className='text-base font-semibold'>
             Berita Acara Serah Terima Kas TU
@@ -142,7 +249,7 @@ export function SetoranPrintDialog({
         {setoran && (
           <div
             id='print-area'
-            className='space-y-4 rounded-xl border border-border bg-card p-6 font-sans text-xs print:border-none'
+            className='space-y-4 rounded-xl border border-border bg-card p-6 font-sans text-xs'
           >
             <div className='space-y-1 border-b border-border pb-3 text-center'>
               <img
@@ -151,7 +258,7 @@ export function SetoranPrintDialog({
                 className='mx-auto h-7 w-7 object-contain mb-1.5'
               />
               <h3 className='text-sm font-bold tracking-wider text-foreground uppercase'>
-                SMA NEGERI 1 SKOOLIA
+                {schoolName}
               </h3>
               <p className='text-[11px] text-muted-foreground'>
                 MODUL KANTIN CASHLESS & LAYANAN KAS TU
@@ -176,7 +283,7 @@ export function SetoranPrintDialog({
               <div className='flex justify-between'>
                 <span className='text-muted-foreground'>Penerima (Bendahara):</span>
                 <span className='font-semibold'>
-                  {setoran.bendahara_nama || 'Siti Rahma (Bendahara)'}
+                  {setoran.bendahara_nama || 'Bendahara Sekolah'}
                 </span>
               </div>
               <div className='flex justify-between'>
@@ -235,7 +342,7 @@ export function SetoranPrintDialog({
               <div className='space-y-12'>
                 <p className='text-muted-foreground'>Bendahara yang Menerima,</p>
                 <p className='font-semibold underline'>
-                  {setoran.bendahara_nama || 'Siti Rahma (Bendahara)'}
+                  {setoran.bendahara_nama || 'Bendahara Sekolah'}
                 </p>
               </div>
             </div>
@@ -246,7 +353,7 @@ export function SetoranPrintDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             Tutup
           </Button>
-          <Button onClick={() => window.print()} className='gap-1.5'>
+          <Button onClick={handlePrint} className='gap-1.5'>
             <Printer className='h-4 w-4' />
             Cetak Dokumen
           </Button>

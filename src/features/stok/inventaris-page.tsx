@@ -10,10 +10,9 @@ import {
   XCircle,
   Loader2,
   Barcode,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { PaginationFooter } from '@/components/shared/pagination-footer'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth-store'
 import { beepAudioEngine } from '@/hooks/use-beep-audio'
@@ -715,73 +714,43 @@ export function InventarisPage() {
 
             {/* Unified Footer: Informasi Data & Pagination dalam 1 Baris Rapi */}
             {!isLoading && filteredAndSortedList.length > 0 && (
-              <div className='p-3.5 border-t border-border flex flex-col md:flex-row md:items-center justify-between gap-3 bg-muted/20 text-xs text-muted-foreground'>
-                {/* Sisi Kiri: Informasi Baris & Total Akumulasi */}
-                <div className='flex flex-wrap items-center gap-x-3.5 gap-y-1 tabular-nums'>
-                  <div>
-                    Menampilkan{' '}
-                    <span className='font-semibold text-foreground'>
-                      {(safeCurrentPage - 1) * PAGE_SIZE + 1}–
-                      {Math.min(safeCurrentPage * PAGE_SIZE, filteredAndSortedList.length)}
-                    </span>{' '}
-                    dari{' '}
-                    <span className='font-semibold text-foreground'>
-                      {filteredAndSortedList.length}
-                    </span>{' '}
-                    menu
+              <PaginationFooter
+                currentPage={safeCurrentPage}
+                totalPages={totalPages}
+                rangeStart={(safeCurrentPage - 1) * PAGE_SIZE + 1}
+                rangeEnd={Math.min(
+                  safeCurrentPage * PAGE_SIZE,
+                  filteredAndSortedList.length
+                )}
+                totalItems={filteredAndSortedList.length}
+                itemLabel='menu'
+                onPageChange={setCurrentPage}
+                className='flex-col p-3.5 md:flex-row md:items-center gap-3'
+                summaryExtra={
+                  <>
                     {filteredAndSortedList.length !== inventarisList.length && (
                       <span className='text-muted-foreground'>
-                        {' '}(total {inventarisList.length})
+                        (total {inventarisList.length})
                       </span>
                     )}
-                  </div>
-                  <span className='hidden sm:inline text-border'>|</span>
-                  <div className='flex items-center gap-3'>
-                    <span>
-                      Total Fisik:{' '}
-                      <strong className='text-foreground font-mono tabular-nums'>
-                        {formatNumber(filteredSummary.totalUnit)} unit
-                      </strong>
-                    </span>
-                    <span>
-                      Total Nilai:{' '}
-                      <strong className='text-primary font-mono font-semibold tabular-nums'>
-                        {formatRupiah(filteredSummary.totalNilai)}
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Sisi Kanan: Kontrol Navigasi Halaman */}
-                <div className='flex items-center justify-between sm:justify-end gap-3 shrink-0'>
-                  <span className='text-xs font-medium text-muted-foreground tabular-nums'>
-                    Halaman <span className='font-semibold text-foreground'>{safeCurrentPage}</span> dari{' '}
-                    <span className='font-semibold text-foreground'>{totalPages}</span>
-                  </span>
-                  <div className='flex items-center gap-1.5'>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      disabled={safeCurrentPage === 1}
-                      className='gap-1 h-8 text-xs'
-                    >
-                      <ChevronLeft className='size-3.5' />
-                      Sebelumnya
-                    </Button>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={safeCurrentPage === totalPages}
-                      className='gap-1 h-8 text-xs'
-                    >
-                      Selanjutnya
-                      <ChevronRight className='size-3.5' />
-                    </Button>
-                  </div>
-                </div>
-              </div>
+                    <span className='hidden sm:inline text-border'>|</span>
+                    <div className='flex items-center gap-3'>
+                      <span>
+                        Total Fisik:{' '}
+                        <strong className='text-foreground font-mono tabular-nums'>
+                          {formatNumber(filteredSummary.totalUnit)} unit
+                        </strong>
+                      </span>
+                      <span>
+                        Total Nilai:{' '}
+                        <strong className='text-primary font-mono font-semibold tabular-nums'>
+                          {formatRupiah(filteredSummary.totalNilai)}
+                        </strong>
+                      </span>
+                    </div>
+                  </>
+                }
+              />
             )}
           </CardContent>
         </Card>

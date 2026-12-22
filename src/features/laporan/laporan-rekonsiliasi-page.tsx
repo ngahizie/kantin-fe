@@ -347,23 +347,23 @@ export function LaporanRekonsiliasiPage() {
           {data && !data.seimbang && (
             <div
               data-testid="banner-peringatan-selisih"
-              className="relative overflow-hidden rounded-xl border border-destructive bg-red-50 p-6 text-red-950 dark:border-destructive/80 dark:bg-red-950/60 dark:text-red-100"
+              className="relative overflow-hidden rounded-xl border border-destructive bg-destructive/10 p-6 text-destructive dark:border-destructive/80"
             >
               <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-destructive text-destructive-foreground">
                     <ShieldAlert className="h-7 w-7 animate-pulse" />
                   </div>
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xl font-extrabold tracking-tight text-red-700 dark:text-red-400">
+                      <h2 className="text-xl font-extrabold tracking-tight text-destructive">
                         PERINGATAN: DITEMUKAN SELISIH HITUNGAN UANG!
                       </h2>
                       <Badge variant="destructive" className="rounded-full font-mono text-xs tabular-nums">
                         SELISIH: {formatRupiah(data.selisih)}
                       </Badge>
                     </div>
-                    <p className="text-sm leading-relaxed text-red-900/90 dark:text-red-200">
+                    <p className="text-sm leading-relaxed text-foreground/90">
                       Ditemukan selisih sebesar{' '}
                       <strong className="font-semibold underline tabular-nums">
                         {formatRupiah(data.selisih)}
@@ -372,13 +372,13 @@ export function LaporanRekonsiliasiPage() {
                       Hal ini menandakan adanya perbedaan catatan, uang fisik kas yang belum disetor, atau transaksi yang belum tuntas.
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs tabular-nums">
-                      <span className="rounded-md bg-red-200/80 px-2.5 py-1 font-medium text-red-900 dark:bg-red-900/60 dark:text-red-200">
+                      <span className="rounded-md bg-destructive/15 px-2.5 py-1 font-medium text-destructive">
                         Total Isi Saldo Akhir: {formatRupiah(data.topupBersih)}
                       </span>
-                      <span className="rounded-md bg-red-200/80 px-2.5 py-1 font-medium text-red-900 dark:bg-red-900/60 dark:text-red-200">
+                      <span className="rounded-md bg-destructive/15 px-2.5 py-1 font-medium text-destructive">
                         Total Pemakaian & Sisa: {formatRupiah(data.totalPenggunaan)}
                       </span>
-                      <span className="rounded-md bg-red-600 px-2.5 py-1 font-bold text-white">
+                      <span className="rounded-md bg-destructive px-2.5 py-1 font-bold text-destructive-foreground">
                         Perlu Pengecekan Bendahara & TU
                       </span>
                     </div>

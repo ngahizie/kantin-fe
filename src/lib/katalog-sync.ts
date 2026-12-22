@@ -4,6 +4,7 @@ export interface KatalogChangeEvent {
   id: string
   reason: KatalogChangeReason
   sourceTabId: string
+  sourceId?: string
   timestamp: number
 }
 
@@ -50,6 +51,9 @@ function parseKatalogChangeEvent(raw: unknown): KatalogChangeEvent | null {
     id: obj.id,
     reason: obj.reason as KatalogChangeReason,
     sourceTabId: obj.sourceTabId,
+    ...(typeof obj.sourceId === 'string' && obj.sourceId
+      ? { sourceId: obj.sourceId }
+      : {}),
     timestamp: obj.timestamp,
   }
 }
@@ -98,12 +102,14 @@ export function getLatestKatalogChangeId(): string | null {
  * ke listener di tab yang sama maupun ke seluruh tab/jendela lain pada origin yang sama.
  */
 export function notifyKatalogChanged(
-  reason: KatalogChangeReason
+  reason: KatalogChangeReason,
+  sourceId?: string
 ): KatalogChangeEvent {
   const event: KatalogChangeEvent = {
     id: createUniqueId(),
     reason,
     sourceTabId: CURRENT_TAB_ID,
+    ...(sourceId ? { sourceId } : {}),
     timestamp: Date.now(),
   }
 

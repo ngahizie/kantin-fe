@@ -2,8 +2,6 @@ import { useState, type KeyboardEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   Barcode,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   Image as ImageIcon,
   Loader2,
@@ -12,6 +10,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react'
 import { TableToolbar } from '@/components/data-table'
+import { PaginationFooter } from '@/components/shared/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -302,7 +301,7 @@ export function MenuTableCard({
                           onCheckedChange={() => onToggleAktif(item)}
                           aria-label={item.aktif ? `Nonaktifkan ${item.nama}` : `Aktifkan ${item.nama}`}
                           title={item.aktif ? 'Nonaktifkan Menu' : 'Aktifkan Menu'}
-                          className='me-1 border border-slate-300 dark:border-slate-700 data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600 dark:data-[state=checked]:border-emerald-500 dark:data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-slate-200 dark:data-[state=unchecked]:bg-slate-700 [&_[data-slot=switch-thumb]]:bg-white dark:[&_[data-slot=switch-thumb]]:bg-white'
+                          className='me-1 border border-border data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600 dark:data-[state=checked]:border-emerald-500 dark:data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-muted [&_[data-slot=switch-thumb]]:bg-background'
                         />
                         <Button
                           variant='ghost'
@@ -347,52 +346,17 @@ export function MenuTableCard({
       </CardContent>
 
       {!loading && (
-        <div className='p-4 border-t border-border flex flex-wrap items-center justify-between gap-2'>
-          <div className='text-xs font-medium text-muted-foreground tabular-nums'>
-            {filteredMenuCount === 0 ? (
-              'Menampilkan 0 menu'
-            ) : (
-              <>
-                Menampilkan{' '}
-                <span className='font-semibold text-foreground'>
-                  {(safeCurrentPage - 1) * pageSize + 1}–
-                  {Math.min(safeCurrentPage * pageSize, filteredMenuCount)}
-                </span>{' '}
-                dari{' '}
-                <span className='font-semibold text-foreground'>{filteredMenuCount}</span>{' '}
-                menu
-              </>
-            )}
-          </div>
-          <div className='flex items-center gap-3'>
-            <span className='text-xs font-medium text-muted-foreground tabular-nums'>
-              Halaman <span className='font-semibold text-foreground'>{safeCurrentPage}</span> dari{' '}
-              <span className='font-semibold text-foreground'>{totalPages}</span>
-            </span>
-            <div className='flex items-center gap-1.5'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => onPageChange(Math.max(1, safeCurrentPage - 1))}
-                disabled={safeCurrentPage === 1}
-                className='gap-1 h-8 text-xs'
-              >
-                <ChevronLeft className='size-3.5' />
-                Sebelumnya
-              </Button>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => onPageChange(Math.min(totalPages, safeCurrentPage + 1))}
-                disabled={safeCurrentPage === totalPages}
-                className='gap-1 h-8 text-xs'
-              >
-                Selanjutnya
-                <ChevronRight className='size-3.5' />
-              </Button>
-            </div>
-          </div>
-        </div>
+        <PaginationFooter
+          currentPage={safeCurrentPage}
+          totalPages={totalPages}
+          rangeStart={(safeCurrentPage - 1) * pageSize + 1}
+          rangeEnd={Math.min(safeCurrentPage * pageSize, filteredMenuCount)}
+          totalItems={filteredMenuCount}
+          itemLabel='menu'
+          emptyText='Menampilkan 0 menu'
+          onPageChange={onPageChange}
+          className='bg-transparent p-4'
+        />
       )}
     </Card>
   )

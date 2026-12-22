@@ -21,14 +21,14 @@ describe('mapRekapSetoranTuItem', () => {
     expect(mapped.id).toBe('SETOR-20261022-2')
     expect(mapped.tanggal).toBe('2026-10-22')
     expect(mapped.petugas_id).toBe(2)
-    expect(mapped.petugas_nama).toBe('Sri Wahyuni (Petugas TU)')
+    expect(mapped.petugas_nama).toBe('Petugas TU #2')
     expect(mapped.total_sistem).toBe(100000)
     expect(mapped.uang_fisik).toBeNull()
     expect(mapped.selisih).toBeNull()
     expect(mapped.status).toBe('MENUNGGU_KONFIRMASI')
 
     // Verifikasi pencarian case-insensitive aman dari error toLowerCase
-    expect(mapped.petugas_nama.toLowerCase()).toContain('sri')
+    expect(mapped.petugas_nama.toLowerCase()).toContain('petugas tu #2')
     expect(mapped.id.toLowerCase()).toContain('setor')
   })
 
@@ -46,7 +46,7 @@ describe('mapRekapSetoranTuItem', () => {
 
     expect(mapped.id).toBe('BA-SETORAN-20261022-1')
     expect(mapped.petugas_id).toBe(1)
-    expect(mapped.petugas_nama).toBe('Andika Pratama (Petugas TU 1)')
+    expect(mapped.petugas_nama).toBe('Petugas TU #1')
     expect(mapped.total_sistem).toBe(200000)
     expect(mapped.uang_fisik).toBe(200000)
     expect(mapped.selisih).toBe(0)
@@ -104,7 +104,7 @@ describe('mapRekapSetoranTuItem', () => {
     expect(mappedNull.petugas_nama.toLowerCase()).toBeDefined()
 
     const mappedEmpty = mapRekapSetoranTuItem({})
-    expect(mappedEmpty.petugas_nama).toBe('Andika Pratama (Petugas TU 1)')
+    expect(mappedEmpty.petugas_nama).toBe('Petugas TU #1')
     expect(mappedEmpty.total_sistem).toBe(0)
 
     const mappedOther = mapRekapSetoranTuItem({ petugasId: 99 })

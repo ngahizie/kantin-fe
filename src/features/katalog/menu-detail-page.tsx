@@ -5,8 +5,6 @@ import {
   ArrowLeft,
   Barcode,
   Boxes,
-  ChevronLeft,
-  ChevronRight,
   History,
   Image as ImageIcon,
   Loader2,
@@ -19,6 +17,7 @@ import {
 import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
+import { PaginationFooter } from '@/components/shared/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -570,46 +569,17 @@ function MenuDetailContent({ menuId, idMenu, idValid }: MenuDetailContentProps) 
 
                 {/* Pagination Footer */}
                 {!loadingRiwayat && totalRiwayat > 0 && (
-                  <div className='p-3.5 border-t border-border flex flex-wrap items-center justify-between gap-2 bg-muted/20'>
-                    <div className='text-xs font-medium text-muted-foreground tabular-nums'>
-                      Menampilkan{' '}
-                      <span className='font-semibold text-foreground'>
-                        {(currentPage - 1) * PAGE_SIZE + 1}–
-                        {Math.min(currentPage * PAGE_SIZE, totalRiwayat)}
-                      </span>{' '}
-                      dari{' '}
-                      <span className='font-semibold text-foreground'>{totalRiwayat}</span>{' '}
-                      riwayat
-                    </div>
-                    <div className='flex items-center gap-3'>
-                      <span className='text-xs font-medium text-muted-foreground tabular-nums'>
-                        Halaman <span className='font-semibold text-foreground'>{currentPage}</span> dari{' '}
-                        <span className='font-semibold text-foreground'>{totalPages}</span>
-                      </span>
-                      <div className='flex items-center gap-1.5'>
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          disabled={currentPage <= 1 || loadingRiwayat}
-                          className='gap-1 h-8 text-xs'
-                        >
-                          <ChevronLeft className='size-3.5' />
-                          Sebelumnya
-                        </Button>
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          disabled={currentPage >= totalPages || loadingRiwayat}
-                          className='gap-1 h-8 text-xs'
-                        >
-                          Selanjutnya
-                          <ChevronRight className='size-3.5' />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
+                  <PaginationFooter
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    rangeStart={(currentPage - 1) * PAGE_SIZE + 1}
+                    rangeEnd={Math.min(currentPage * PAGE_SIZE, totalRiwayat)}
+                    totalItems={totalRiwayat}
+                    itemLabel='riwayat'
+                    onPageChange={setCurrentPage}
+                    disabled={loadingRiwayat}
+                    className='p-3.5'
+                  />
                 )}
               </CardContent>
             </Card>
