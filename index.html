@@ -10,12 +10,15 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- Security Meta Tags (OWASP A02 & A05) -->
+    <!-- Security Meta Tags (OWASP A02 & A05).
+         Catatan produksi: direktif frame-ancestors 'none', Strict-Transport-Security,
+         dan pembatasan connect-src ke origin API resmi wajib disetel melalui HTTP
+         response header di reverse proxy/CDN (meta CSP tidak mendukung frame-ancestors). -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:8082 http://127.0.0.1:8082 ws: wss: https:; object-src 'none'; base-uri 'self';"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' http://localhost:8082 http://127.0.0.1:8082 ws://localhost:* ws://127.0.0.1:* wss: https:; object-src 'none'; base-uri 'self'; form-action 'self';"
     />
 
     <!-- Primary Meta Tags -->
