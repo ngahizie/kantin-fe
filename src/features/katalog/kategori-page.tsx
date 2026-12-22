@@ -614,7 +614,7 @@ export function KategoriPage() {
                               onCheckedChange={() => void handleToggleAktif(kat)}
                               aria-label={isAktif ? `Nonaktifkan ${kat.nama}` : `Aktifkan ${kat.nama}`}
                               title={isAktif ? 'Nonaktifkan Kategori' : 'Aktifkan Kategori'}
-                              className='me-1 border border-slate-300 dark:border-slate-700 data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600 dark:data-[state=checked]:border-emerald-500 dark:data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-slate-200 dark:data-[state=unchecked]:bg-slate-700 [&_[data-slot=switch-thumb]]:bg-white dark:[&_[data-slot=switch-thumb]]:bg-white'
+                              className='me-1 border border-border data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600 dark:data-[state=checked]:border-emerald-500 dark:data-[state=checked]:bg-emerald-500 data-[state=unchecked]:bg-muted [&_[data-slot=switch-thumb]]:bg-background'
                             />
                             <Button
                               variant='ghost'

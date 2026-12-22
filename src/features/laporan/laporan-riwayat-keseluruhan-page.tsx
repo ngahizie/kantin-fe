@@ -41,8 +41,8 @@ import { Header } from '@/components/layout/header'
 import { HeaderActions, HeaderBreadcrumb } from '@/components/layout/header-actions'
 import { Main } from '@/components/layout/main'
 import { formatRupiah, formatDateTime, formatNumber, formatDateIso } from '@/lib/formatters'
-import { escapeHtml } from '@/lib/utils'
 import { printHtmlInHiddenIframe } from '@/lib/print-iframe'
+import { buildThermalReceiptHtml } from './receipt-html'
 import { exportTableToPdf } from '@/lib/pdfExport'
 import { getErrorMessage } from '@/lib/validation-error'
 import {
@@ -82,7 +82,6 @@ export function LaporanRiwayatKeseluruhanPage() {
   const namaKantin = usePengaturanStore((s) => s.pengaturan.namaKantin)
   const canteenName = useRoleStore((s) => s.canteenName)
   const storeName = (namaKantin || canteenName || 'Kantin SKOOLIA').trim()
-  const safeStoreName = escapeHtml(storeName.toUpperCase())
   const [transaksiList, setTransaksiList] = useState<RiwayatTransaksiKeseluruhanItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isForbidden, setIsForbidden] = useState(false)
@@ -293,158 +292,23 @@ export function LaporanRiwayatKeseluruhanPage() {
     if (!selectedTrxForReceipt) return
 
     const { titik, petugas } = resolveTitikDanPetugas(selectedTrxForReceipt)
-    const isTopup = selectedTrxForReceipt.jenis?.startsWith('TOPUP')
-    const isRefund = selectedTrxForReceipt.jenis === 'REFUND'
-    const isKoreksi = selectedTrxForReceipt.jenis === 'KOREKSI'
-
-    const receiptTitle = isTopup
-      ? 'BUKTI ISI SALDO (TOP-UP)'
-      : isRefund
-      ? 'BUKTI PENGEMBALIAN SALDO'
-      : isKoreksi
-      ? 'BUKTI PENYESUAIAN SALDO'
-      : 'STRUK TRANSAKSI DIGITAL KASIR'
-
-    const totalLabel = isTopup
-      ? 'TOTAL SALDO MASUK:'
-      : isRefund
-      ? 'TOTAL PENGEMBALIAN:'
-      : isKoreksi
-      ? 'NOMINAL PENYESUAIAN:'
-      : 'TOTAL POTONG SALDO:'
-
-    const totalSign = selectedTrxForReceipt.arah === 'KREDIT' ? '+' : '-'
-
-    const safeTitle = escapeHtml(receiptTitle)
-    const safeRefId = escapeHtml(selectedTrxForReceipt.referensiId)
-    const safeWaktu = escapeHtml(formatDateTime(selectedTrxForReceipt.waktu))
-    const safeSiswaNama = escapeHtml(selectedTrxForReceipt.siswaNama)
-    const safeSiswaKelas = escapeHtml(selectedTrxForReceipt.siswaKelas)
-    const safeTitik = escapeHtml(titik)
-    const safePetugas = escapeHtml(petugas)
-    const safeTotalLabel = escapeHtml(totalLabel)
-    const safeKeterangan = escapeHtml(selectedTrxForReceipt.keterangan || 'Transaksi Kantin')
-
-    const receiptHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Struk Transaksi - ${safeRefId}</title>
-  <style>
-    @page { margin: 6mm auto; size: 80mm auto; }
-    * { box-sizing: border-box; }
-    @media print {
-      body { margin: 0 auto; padding: 2mm 0; background: #fff; }
-    }
-    body {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 11px;
-      line-height: 1.3;
-      color: #000;
-      background: #fff;
-      width: 72mm;
-      max-width: 100%;
-      padding: 2mm 0;
-      margin: 0 auto;
-      overflow-wrap: anywhere;
-    }
-    .header { text-align: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dashed #000; }
-    .store-name { font-size: 14px; font-weight: bold; }
-    .sub-title { font-size: 10px; color: #444; margin-top: 2px; }
-    .ref-badge { font-family: monospace; font-size: 11px; font-weight: bold; margin-top: 4px; word-break: break-all; }
-    .info-section { margin-bottom: 10px; font-size: 11px; }
-    .info-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
-    .items-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
-    .items-table th { text-align: left; border-bottom: 1px dashed #000; padding: 4px 0; }
-    .items-table td { padding: 4px 0; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
-    .text-right { text-align: right; white-space: nowrap; }
-    .divider { border-bottom: 1px dashed #000; margin: 8px 0; }
-    .double-divider { border-bottom: 2px solid #000; margin: 8px 0; }
-    .total-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; margin: 6px 0; }
-    .footer { text-align: center; margin-top: 15px; font-size: 10px; border-top: 1px dashed #000; padding-top: 8px; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <img src="/logo.png" style="height: 28px; width: auto; margin-bottom: 4px;" alt="Logo Skoolia" />
-    <div class="store-name">${safeStoreName}</div>
-    <div class="sub-title">${safeTitle}</div>
-    <div class="ref-badge">${safeRefId}</div>
-  </div>
-
-  <div class="info-section">
-    <div class="info-row">
-      <span>Waktu:</span>
-      <span>${safeWaktu}</span>
-    </div>
-    <div class="info-row">
-      <span>Siswa:</span>
-      <span>${safeSiswaNama} (${safeSiswaKelas})</span>
-    </div>
-    <div class="info-row">
-      <span>Lokasi / Titik:</span>
-      <span>${safeTitik}</span>
-    </div>
-    <div class="info-row">
-      <span>Petugas:</span>
-      <span>${safePetugas}</span>
-    </div>
-  </div>
-
-  <div class="divider"></div>
-
-  ${
-    selectedTrxForReceipt.items && selectedTrxForReceipt.items.length > 0
-      ? `
-    <table class="items-table">
-      <thead>
-        <tr>
-          <th>Item</th>
-          <th class="text-right">Qty</th>
-          <th class="text-right">Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${selectedTrxForReceipt.items
-          .map(
-            (i) => `
-          <tr>
-            <td>${escapeHtml(i.nama)}</td>
-            <td class="text-right">${escapeHtml(i.qty)}x</td>
-            <td class="text-right">${formatRupiah(i.subtotal)}</td>
-          </tr>
-        `
-          )
-          .join('')}
-      </tbody>
-    </table>
-  `
-      : `
-    <div style="padding: 8px 0; text-align: center; font-style: italic;">
-      ${safeKeterangan}
-    </div>
-  `
-  }
-
-  <div class="double-divider"></div>
-
-  <div class="total-row">
-    <span>${safeTotalLabel}</span>
-    <span>${totalSign} ${formatRupiah(selectedTrxForReceipt.nominal)}</span>
-  </div>
-
-  <div class="info-row" style="margin-top: 4px;">
-    <span>Sisa Saldo Siswa:</span>
-    <span style="font-weight: bold;">${formatRupiah(selectedTrxForReceipt.saldoSetelah)}</span>
-  </div>
-
-  <div class="footer">
-    <p>Simpan struk ini sebagai bukti transaksi resmi kantin sekolah.</p>
-    <p>*** ${safeStoreName} ***</p>
-  </div>
-</body>
-</html>`
+    const receiptHtml = buildThermalReceiptHtml({
+      storeName,
+      jenis: selectedTrxForReceipt.jenis,
+      arah: selectedTrxForReceipt.arah,
+      referensiId: selectedTrxForReceipt.referensiId,
+      waktu: selectedTrxForReceipt.waktu,
+      titik,
+      petugas,
+      siswaNama: selectedTrxForReceipt.siswaNama,
+      siswaKelas: selectedTrxForReceipt.siswaKelas,
+      items: selectedTrxForReceipt.items,
+      keterangan: selectedTrxForReceipt.keterangan,
+      nominal: selectedTrxForReceipt.nominal,
+      saldoSetelah: selectedTrxForReceipt.saldoSetelah,
+      saldoLabel: 'Sisa Saldo Siswa:',
+      footerNote: 'Simpan struk ini sebagai bukti transaksi resmi kantin sekolah.',
+    })
 
     printHtmlInHiddenIframe(receiptHtml)
   }

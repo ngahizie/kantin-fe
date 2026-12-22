@@ -31,7 +31,6 @@ import {
   mapRekapSetoranTuItem,
   isSetoranConfirmed,
   isSetoranWaiting,
-  KNOWN_PETUGAS_MAP,
 } from './types'
 import {
   getStoredTopupTransactions,
@@ -201,8 +200,8 @@ export function SetoranKasPage() {
                   currentUser?.userId && Number(currentUser.userId) === pId
                 const petugasNama = isCurrentPetugas
                   ? currentUser?.nama || 'Petugas TU'
-                  : KNOWN_PETUGAS_MAP[pId]?.nama || `Petugas TU #${pId}`
-                const petugasNip = KNOWN_PETUGAS_MAP[pId]?.nip
+                  : `Petugas TU #${pId}`
+                const petugasNip = undefined
 
                 items.push({
                   id: `SETOR-${tgl.replace(/-/g, '')}-${pId}`,

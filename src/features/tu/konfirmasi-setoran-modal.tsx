@@ -58,7 +58,7 @@ function KonfirmasiSetoranFormContent({
   onCancel,
 }: FormContentProps) {
   const { auth } = useAuthStore()
-  const bendaharaNama = auth.user?.nama || 'Siti Rahma (Bendahara)'
+  const bendaharaNama = auth.user?.nama || 'Bendahara Sekolah'
 
   const initialUangFisik =
     setoran.uang_fisik !== null && setoran.uang_fisik !== undefined
