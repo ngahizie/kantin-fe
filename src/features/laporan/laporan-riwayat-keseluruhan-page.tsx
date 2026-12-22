@@ -332,9 +332,10 @@ export function LaporanRiwayatKeseluruhanPage() {
   <meta charset="utf-8">
   <title>Struk Transaksi - ${safeRefId}</title>
   <style>
+    @page { margin: 6mm auto; size: 80mm auto; }
+    * { box-sizing: border-box; }
     @media print {
-      body { margin: 0; padding: 0; background: #fff; }
-      @page { margin: 0; size: 80mm auto; }
+      body { margin: 0 auto; padding: 2mm 0; background: #fff; }
     }
     body {
       font-family: 'Courier New', Courier, monospace;
@@ -342,20 +343,22 @@ export function LaporanRiwayatKeseluruhanPage() {
       line-height: 1.3;
       color: #000;
       background: #fff;
-      padding: 12px;
-      max-width: 300px;
+      width: 72mm;
+      max-width: 100%;
+      padding: 2mm 0;
       margin: 0 auto;
+      overflow-wrap: anywhere;
     }
     .header { text-align: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px dashed #000; }
     .store-name { font-size: 14px; font-weight: bold; }
     .sub-title { font-size: 10px; color: #444; margin-top: 2px; }
-    .ref-badge { font-family: monospace; font-size: 11px; font-weight: bold; margin-top: 4px; }
+    .ref-badge { font-family: monospace; font-size: 11px; font-weight: bold; margin-top: 4px; word-break: break-all; }
     .info-section { margin-bottom: 10px; font-size: 11px; }
-    .info-row { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .info-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
     .items-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
     .items-table th { text-align: left; border-bottom: 1px dashed #000; padding: 4px 0; }
-    .items-table td { padding: 4px 0; vertical-align: top; }
-    .text-right { text-align: right; }
+    .items-table td { padding: 4px 0; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; }
+    .text-right { text-align: right; white-space: nowrap; }
     .divider { border-bottom: 1px dashed #000; margin: 8px 0; }
     .double-divider { border-bottom: 2px solid #000; margin: 8px 0; }
     .total-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; margin: 6px 0; }

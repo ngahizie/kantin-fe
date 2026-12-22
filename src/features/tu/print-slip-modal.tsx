@@ -67,8 +67,8 @@ export function PrintSlipModal({
         <style>{`
           @media print {
             @page {
-              size: auto;
-              margin: 4mm;
+              size: 80mm auto;
+              margin: 2mm;
             }
             html, body {
               background: #ffffff !important;
@@ -118,7 +118,7 @@ export function PrintSlipModal({
               top: auto !important;
               left: auto !important;
               margin: 0 auto !important;
-              width: 76mm !important;
+              width: 100% !important;
               max-width: 76mm !important;
               padding: 4mm 2mm !important;
               font-family: 'Courier New', Courier, monospace !important;
@@ -209,17 +209,17 @@ export function PrintSlipModal({
                   {formattedDate}
                 </span>
               </div>
-              <div className='print-dark-override flex items-center justify-between text-slate-700'>
-                <span className='flex items-center gap-1 text-slate-500'>
+              <div className='print-dark-override flex items-start justify-between gap-2 text-slate-700'>
+                <span className='flex shrink-0 items-center gap-1 text-slate-500'>
                   <UserCheck className='no-print h-3 w-3' /> Petugas Kasir TU:
                 </span>
-                <span className='max-w-[150px] truncate font-medium text-slate-900'>
+                <span className='min-w-0 break-words text-right font-medium text-slate-900'>
                   {slipData.petugas_nama}
                 </span>
               </div>
-              <div className='print-dark-override flex items-center justify-between text-slate-700'>
-                <span className='text-slate-500'>Nama Penyetor:</span>
-                <span className='font-medium text-slate-900'>
+              <div className='print-dark-override flex items-start justify-between gap-2 text-slate-700'>
+                <span className='shrink-0 text-slate-500'>Nama Penyetor:</span>
+                <span className='min-w-0 break-words text-right font-medium text-slate-900'>
                   {slipData.nama_penyetor}
                 </span>
               </div>
@@ -232,9 +232,9 @@ export function PrintSlipModal({
               <div className='font-sans text-[9px] font-semibold text-slate-500 uppercase'>
                 Identitas Pemilik Saldo:
               </div>
-              <div className='flex items-center justify-between text-xs font-bold text-slate-900'>
-                <span>Siswa:</span>
-                <span className='text-right'>{slipData.siswa.nama}</span>
+              <div className='flex items-start justify-between gap-2 text-xs font-bold text-slate-900'>
+                <span className='shrink-0'>Siswa:</span>
+                <span className='min-w-0 break-words text-right'>{slipData.siswa.nama}</span>
               </div>
               <div className='print-dark-override flex items-center justify-between text-[11px] text-slate-600'>
                 <span>NIS / Kelas:</span>

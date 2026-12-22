@@ -211,6 +211,38 @@ describe('ReceiptDialog (Cetak Struk)', () => {
       .element(screen.getByText('TRX-20261110-9988'))
       .not.toBeInTheDocument()
   })
+
+  it('menyuntikkan aturan @page thermal 80mm hanya saat dialog struk terbuka (#346)', async () => {
+    const screen = await render(
+      <ReceiptDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        receipt={sampleSiswaReceipt}
+      />
+    )
+
+    const styleWithOpen = Array.from(document.querySelectorAll('style')).some(
+      (s) => s.textContent?.includes('size: 80mm auto') && s.textContent?.includes('margin: 2mm')
+    )
+    expect(styleWithOpen).toBe(true)
+
+    await screen.rerender(
+      <ReceiptDialog
+        open={false}
+        onOpenChange={vi.fn()}
+        receipt={sampleSiswaReceipt}
+      />
+    )
+
+    await expect
+      .element(screen.getByText('TRX-20261110-9988'))
+      .not.toBeInTheDocument()
+
+    const styleAfterClose = Array.from(document.querySelectorAll('style')).some(
+      (s) => s.textContent?.includes('size: 80mm auto') && s.textContent?.includes('margin: 2mm')
+    )
+    expect(styleAfterClose).toBe(false)
+  })
 })
 
 describe('Alur berurutan Transaksi Berhasil -> Cetak Struk di KasirPosPage', () => {

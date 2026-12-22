@@ -402,6 +402,9 @@ export const ReceiptDialog: React.FC<ReceiptDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='max-w-md max-h-[90vh] overflow-y-auto p-6 select-none'>
+        {open && (
+          <style>{`@media print { @page { size: 80mm auto; margin: 2mm; } }`}</style>
+        )}
         <DialogHeader className='pb-1 text-left print:hidden'>
           <div className='flex items-center gap-2.5 pr-6'>
             <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary'>
