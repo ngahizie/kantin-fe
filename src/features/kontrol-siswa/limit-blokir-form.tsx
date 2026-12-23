@@ -94,6 +94,36 @@ function LimitBlokirFormContent({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLoadingStatus, setIsLoadingStatus] = useState(true)
 
+  const applyKontrolData = (kontrol: {
+    adaLimit?: boolean
+    limitHarian?: number | null
+    menuDiblokir?: number[] | null
+    kategoriDiblokir?: number[] | null
+    diblokir?: boolean
+    alasanBlokir?: string | null
+  }) => {
+    const hasLimit = Boolean(kontrol.adaLimit && (kontrol.limitHarian ?? 0) > 0)
+    const liveItems: number[] = Array.isArray(kontrol.menuDiblokir)
+      ? kontrol.menuDiblokir
+      : []
+    const liveCats: number[] = Array.isArray(kontrol.kategoriDiblokir)
+      ? kontrol.kategoriDiblokir
+      : []
+    const liveBlocked = Boolean(kontrol.diblokir)
+    const liveAlasan = String(kontrol.alasanBlokir || '')
+
+    setLimitEnabled(hasLimit)
+    setLimitNominal(kontrol.limitHarian ? kontrol.limitHarian.toString() : '0')
+    setBlockedItemIds(liveItems)
+    setInitialBlockedItemIds(liveItems)
+    setBlockedCategoryIds(liveCats)
+    setInitialBlockedCategoryIds(liveCats)
+    setCardBlocked(liveBlocked)
+    setInitialCardBlocked(liveBlocked)
+    setAlasanBlokir(liveAlasan)
+    setInitialAlasanBlokir(liveAlasan)
+  }
+
   // Ambil data kontrol riil terkini dari Backend saat modal dibuka
   useEffect(() => {
     let isMounted = true
@@ -102,32 +132,7 @@ function LimitBlokirFormContent({
       try {
         const res = await kontrolSiswaApi.getBySiswaId(student.siswa_id)
         if (isMounted && res.data?.data) {
-          const kontrol = res.data.data
-          const hasLimit = Boolean(
-            kontrol.adaLimit && (kontrol.limitHarian ?? 0) > 0
-          )
-          setLimitEnabled(hasLimit)
-          setLimitNominal(
-            kontrol.limitHarian ? kontrol.limitHarian.toString() : '0'
-          )
-
-          const liveItems: number[] = Array.isArray(kontrol.menuDiblokir)
-            ? kontrol.menuDiblokir
-            : []
-          const liveCats: number[] = Array.isArray(kontrol.kategoriDiblokir)
-            ? kontrol.kategoriDiblokir
-            : []
-          const liveBlocked = Boolean(kontrol.diblokir)
-          const liveAlasan = String(kontrol.alasanBlokir || '')
-
-          setBlockedItemIds(liveItems)
-          setInitialBlockedItemIds(liveItems)
-          setBlockedCategoryIds(liveCats)
-          setInitialBlockedCategoryIds(liveCats)
-          setCardBlocked(liveBlocked)
-          setInitialCardBlocked(liveBlocked)
-          setAlasanBlokir(liveAlasan)
-          setInitialAlasanBlokir(liveAlasan)
+          applyKontrolData(res.data.data)
         }
       } catch {
         // Fallback memakai data student bawaan bila query kontrol gagal
@@ -185,7 +190,7 @@ function LimitBlokirFormContent({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isValidNominal || isSubmitting) return
+    if (!isValidNominal || isSubmitting || isLoadingStatus) return
 
     setIsSubmitting(true)
 
@@ -343,6 +348,15 @@ function LimitBlokirFormContent({
         toast.warning(
           `Sebagian pengaturan berhasil disimpan (${tasks.length - failed.length}/${tasks.length}), namun gagal pada: ${failedLabels}${extraText}. Silakan periksa kembali.`
         )
+        // Sinkronkan state lokal & tabel induk dengan kondisi riil di backend setelah gagal sebagian
+        try {
+          const refreshed = await kontrolSiswaApi.getBySiswaId(student.siswa_id)
+          if (refreshed.data?.data) {
+            applyKontrolData(refreshed.data.data)
+          }
+        } catch {
+          // Abaikan jika refresh status gagal
+        }
       }
     } catch (err: unknown) {
       const errorMsg =
@@ -777,7 +791,7 @@ function LimitBlokirFormContent({
               </Button>
               <Button
                 type='submit'
-                disabled={!isValidNominal || isSubmitting}
+                disabled={!isValidNominal || isSubmitting || isLoadingStatus}
                 className='gap-1.5'
               >
                 <Check className='h-4 w-4' />

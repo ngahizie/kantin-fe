@@ -162,77 +162,105 @@ function normalizeRingkasanPenjualan(
   }
 }
 
-async function fetchKatalogLookup(): Promise<{
+type KatalogLookupResult = {
   menuKategoriMap: Map<number, { kategoriId: number; kategoriNama: string }>
   kategoriJumlahMap: Map<number, number>
-}> {
-  const menuKategoriMap = new Map<
-    number,
-    { kategoriId: number; kategoriNama: string }
-  >()
-  const kategoriJumlahMap = new Map<number, number>()
-  const { user, hasRole } = useAuthStore.getState().auth
-  const roleFromStore = useRoleStore.getState().currentRole
-  if (
-    (user || roleFromStore) &&
-    !hasRole(['admin', 'pengelola', 'tu', 'bendahara', 'kasir'])
-  ) {
-    // BE membatasi /api/katalog/menu & /api/katalog/kategori tanpa peran kepsek (mencegah spam HTTP 403)
-    return { menuKategoriMap, kategoriJumlahMap }
+}
+
+const KATALOG_LOOKUP_TTL_MS = 10_000
+let inFlightKatalogLookup: Promise<KatalogLookupResult> | null = null
+let cachedKatalogLookup: { data: KatalogLookupResult; expiresAt: number } | null = null
+
+async function fetchKatalogLookup(): Promise<KatalogLookupResult> {
+  const now = Date.now()
+  if (cachedKatalogLookup && now < cachedKatalogLookup.expiresAt) {
+    return cachedKatalogLookup.data
   }
-  const silentConfig = { silent: true, skipToast: true } as Record<
-    string,
-    unknown
-  >
+  if (inFlightKatalogLookup) {
+    return inFlightKatalogLookup
+  }
 
-  const [menuRes, kategoriRes] = await Promise.allSettled([
-    apiClient.get<ApiResponse<RawMenuLookup[]>>(
-      '/api/katalog/menu',
-      silentConfig
-    ),
-    apiClient.get<ApiResponse<RawKategoriLookup[]>>(
-      '/api/katalog/kategori',
-      silentConfig
-    ),
-  ])
+  const runLookup = (async (): Promise<KatalogLookupResult> => {
+    const menuKategoriMap = new Map<
+      number,
+      { kategoriId: number; kategoriNama: string }
+    >()
+    const kategoriJumlahMap = new Map<number, number>()
+    const { user, hasRole } = useAuthStore.getState().auth
+    const roleFromStore = useRoleStore.getState().currentRole
+    if (
+      (user || roleFromStore) &&
+      !hasRole(['admin', 'pengelola', 'tu', 'bendahara', 'kasir'])
+    ) {
+      // BE membatasi /api/katalog/menu & /api/katalog/kategori tanpa peran kepsek (mencegah spam HTTP 403)
+      return { menuKategoriMap, kategoriJumlahMap }
+    }
+    const silentConfig = { silent: true, skipToast: true } as Record<
+      string,
+      unknown
+    >
 
-  const katNameMap = new Map<number, string>()
-  if (
-    kategoriRes.status === 'fulfilled' &&
-    Array.isArray(kategoriRes.value.data?.data)
-  ) {
-    for (const kat of kategoriRes.value.data.data) {
-      if (typeof kat.id === 'number') {
-        katNameMap.set(kat.id, kat.nama || 'Umum')
-        if (typeof kat.jumlahItem === 'number') {
-          kategoriJumlahMap.set(kat.id, kat.jumlahItem)
+    const [menuRes, kategoriRes] = await Promise.allSettled([
+      apiClient.get<ApiResponse<RawMenuLookup[]>>(
+        '/api/katalog/menu',
+        silentConfig
+      ),
+      apiClient.get<ApiResponse<RawKategoriLookup[]>>(
+        '/api/katalog/kategori',
+        silentConfig
+      ),
+    ])
+
+    const katNameMap = new Map<number, string>()
+    if (
+      kategoriRes.status === 'fulfilled' &&
+      Array.isArray(kategoriRes.value.data?.data)
+    ) {
+      for (const kat of kategoriRes.value.data.data) {
+        if (typeof kat.id === 'number') {
+          katNameMap.set(kat.id, kat.nama || 'Umum')
+          if (typeof kat.jumlahItem === 'number') {
+            kategoriJumlahMap.set(kat.id, kat.jumlahItem)
+          }
         }
       }
     }
-  }
 
-  if (
-    menuRes.status === 'fulfilled' &&
-    Array.isArray(menuRes.value.data?.data)
-  ) {
-    const countPerKat = new Map<number, number>()
-    for (const m of menuRes.value.data.data) {
-      if (typeof m.id === 'number' && typeof m.kategoriId === 'number') {
-        menuKategoriMap.set(m.id, {
-          kategoriId: m.kategoriId,
-          kategoriNama: katNameMap.get(m.kategoriId) || 'Umum',
-        })
-        countPerKat.set(m.kategoriId, (countPerKat.get(m.kategoriId) ?? 0) + 1)
+    if (
+      menuRes.status === 'fulfilled' &&
+      Array.isArray(menuRes.value.data?.data)
+    ) {
+      const countPerKat = new Map<number, number>()
+      for (const m of menuRes.value.data.data) {
+        if (typeof m.id === 'number' && typeof m.kategoriId === 'number') {
+          menuKategoriMap.set(m.id, {
+            kategoriId: m.kategoriId,
+            kategoriNama: katNameMap.get(m.kategoriId) || 'Umum',
+          })
+          countPerKat.set(m.kategoriId, (countPerKat.get(m.kategoriId) ?? 0) + 1)
+        }
+      }
+      for (const [katId, count] of countPerKat.entries()) {
+        if (!kategoriJumlahMap.has(katId)) {
+          kategoriJumlahMap.set(katId, count)
+        }
       }
     }
-    for (const [katId, count] of countPerKat.entries()) {
-      if (!kategoriJumlahMap.has(katId)) {
-        kategoriJumlahMap.set(katId, count)
+
+    const result = { menuKategoriMap, kategoriJumlahMap }
+    if (menuKategoriMap.size > 0 || kategoriJumlahMap.size > 0) {
+      cachedKatalogLookup = {
+        data: result,
+        expiresAt: Date.now() + KATALOG_LOOKUP_TTL_MS,
       }
     }
-  }
+    return result
+  })().finally(() => {
+    inFlightKatalogLookup = null
+  })
 
-  return { menuKategoriMap, kategoriJumlahMap }
+  inFlightKatalogLookup = runLookup
+  return runLookup
 }
 
 function normalizeBarisPenjualanItem(

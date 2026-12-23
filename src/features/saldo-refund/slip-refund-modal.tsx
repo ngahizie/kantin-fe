@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useAuthStore } from '@/stores/auth-store'
 import {
   Printer,
   Lock,
@@ -31,6 +32,8 @@ export function SlipRefundModal({
   slipData,
 }: SlipRefundModalProps) {
   const printAreaRef = useRef<HTMLDivElement>(null)
+  const sekolahNama =
+    useAuthStore((s) => s.auth.user?.sekolahNama) || 'KANTIN SKOOLIA'
 
   if (!slipData) return null
 
@@ -68,7 +71,7 @@ export function SlipRefundModal({
               KANTIN SKOOLIA
             </div>
             <p className='text-muted-foreground text-[11px]'>
-              SMA NEGERI 1 SKOOLIA — TATA USAHA & BENDAHARA
+              {sekolahNama.toUpperCase()} — TATA USAHA &amp; BENDAHARA
             </p>
             <p className='text-[10px] text-muted-foreground font-mono tabular-nums'>
               REF NO: {slipData.ref_no}
