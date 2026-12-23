@@ -111,6 +111,9 @@ describe('Role Dashboards Component Rendering', () => {
     await expect.element(screen.getByText('Dashboard Pengelola Kantin')).toBeInTheDocument()
     await expect.element(screen.getByText('Peringatan Stok Barang')).toBeInTheDocument()
     await expect.element(screen.getByText('Roti Bakar Cokelat')).toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('link', { name: /Menu Aktif/i }))
+      .toHaveAttribute('href', '/menu')
   })
 
   it('renders TuDashboard correctly with deposit & student balance', async () => {
