@@ -24,6 +24,7 @@ import {
 
 const ACCESS_TOKEN_COOKIE = 'kantin_access_token'
 const ACCESS_TOKEN_STORAGE = 'kantin_token'
+let inFlightVerifySession: Promise<boolean> | null = null
 
 export interface AuthUser {
   userId: string | number
@@ -214,102 +215,113 @@ export const useAuthStore = create<AuthState>()((set, get) => {
           return false
         }
 
-        try {
-          const res = await apiClient.get('/api/auth/me', {
-            timeout: 5000,
-            silent: true,
-            skipToast: true,
-            ...(options?.skipIdleActivity ? { skipIdleActivity: true } : {}),
-          })
+        if (inFlightVerifySession) {
+          return inFlightVerifySession
+        }
 
-          if (res.status === 200) {
-            const konteks = (res.data as { data?: AuthMePayload })?.data
-            const detik = Number(konteks?.idleTimeoutSeconds)
-            const currentUser = get().auth.user || readStoredAuthUser()
-            const reconciledRole = reconcilePeranWithUser(
-              konteks?.peran,
-              currentUser
-            )
-            const allowedReports = Array.isArray(konteks?.laporanDiizinkan)
-              ? konteks.laporanDiizinkan.filter(
-                  (item): item is string => typeof item === 'string'
-                )
-              : undefined
+        const runVerify = (async () => {
+          try {
+            const res = await apiClient.get('/api/auth/me', {
+              timeout: 5000,
+              silent: true,
+              skipToast: true,
+              ...(options?.skipIdleActivity ? { skipIdleActivity: true } : {}),
+            })
 
-            if (reconciledRole) {
-              useRoleStore.getState().setRole(reconciledRole)
-            }
-            if (allowedReports !== undefined) {
-              useRoleStore.getState().setAllowedReports(allowedReports)
-            }
+            if (res.status === 200) {
+              const konteks = (res.data as { data?: AuthMePayload })?.data
+              const detik = Number(konteks?.idleTimeoutSeconds)
+              const currentUser = get().auth.user || readStoredAuthUser()
+              const reconciledRole = reconcilePeranWithUser(
+                konteks?.peran,
+                currentUser
+              )
+              const allowedReports = Array.isArray(konteks?.laporanDiizinkan)
+                ? konteks.laporanDiizinkan.filter(
+                    (item): item is string => typeof item === 'string'
+                  )
+                : undefined
 
-            let nextUser = currentUser
-            if (currentUser && (reconciledRole || allowedReports !== undefined)) {
-              const updatedRole = reconciledRole ?? currentUser.currentRole
-              const roleChanged = updatedRole !== currentUser.currentRole
-              const reportsChanged =
-                allowedReports !== undefined &&
-                JSON.stringify(currentUser.allowedReports) !==
-                  JSON.stringify(allowedReports)
+              if (reconciledRole) {
+                useRoleStore.getState().setRole(reconciledRole)
+              }
+              if (allowedReports !== undefined) {
+                useRoleStore.getState().setAllowedReports(allowedReports)
+              }
 
-              if (roleChanged || reportsChanged) {
+              let nextUser = currentUser
+              if (currentUser && (reconciledRole || allowedReports !== undefined)) {
+                const updatedRole = reconciledRole ?? currentUser.currentRole
+                const roleChanged = updatedRole !== currentUser.currentRole
+                const reportsChanged =
+                  allowedReports !== undefined &&
+                  JSON.stringify(currentUser.allowedReports) !==
+                    JSON.stringify(allowedReports)
+
+                if (roleChanged || reportsChanged) {
+                  nextUser = {
+                    ...currentUser,
+                    currentRole: updatedRole,
+                    ...(allowedReports !== undefined ? { allowedReports } : {}),
+                  }
+                  writeStoredAuthUser(nextUser)
+                }
+              } else if (!currentUser && reconciledRole && konteks?.userId) {
                 nextUser = {
-                  ...currentUser,
-                  currentRole: updatedRole,
+                  userId: konteks.userId,
+                  nama: konteks.nama || 'Staf Kantin',
+                  email: '',
+                  sekolahId: konteks.sekolahId ?? 1,
+                  sekolahNama: useRoleStore.getState().schoolName || 'PAUD SKOOLIA',
+                  roles: konteks.peran ? [`ROLE_${konteks.peran}`] : [],
+                  currentRole: reconciledRole,
                   ...(allowedReports !== undefined ? { allowedReports } : {}),
                 }
                 writeStoredAuthUser(nextUser)
               }
-            } else if (!currentUser && reconciledRole && konteks?.userId) {
-              nextUser = {
-                userId: konteks.userId,
-                nama: konteks.nama || 'Staf Kantin',
-                email: '',
-                sekolahId: konteks.sekolahId ?? 1,
-                sekolahNama: useRoleStore.getState().schoolName || 'PAUD SKOOLIA',
-                roles: konteks.peran ? [`ROLE_${konteks.peran}`] : [],
-                currentRole: reconciledRole,
-                ...(allowedReports !== undefined ? { allowedReports } : {}),
-              }
-              writeStoredAuthUser(nextUser)
+
+              set((state) => ({
+                ...state,
+                auth: {
+                  ...state.auth,
+                  user: nextUser,
+                  idleTimeoutSeconds:
+                    Number.isFinite(detik) && detik > 0
+                      ? detik
+                      : state.auth.idleTimeoutSeconds,
+                },
+              }))
+
+              return true
             }
-
-            set((state) => ({
-              ...state,
-              auth: {
-                ...state.auth,
-                user: nextUser,
-                idleTimeoutSeconds:
-                  Number.isFinite(detik) && detik > 0
-                    ? detik
-                    : state.auth.idleTimeoutSeconds,
-              },
-            }))
-
-            return true
-          }
-          get().auth.reset()
-          return false
-        } catch (error: unknown) {
-          const axiosErr = error as { response?: { status?: number } }
-          const status = axiosErr?.response?.status
-          if (status === 401) {
             get().auth.reset()
             return false
+          } catch (error: unknown) {
+            const axiosErr = error as { response?: { status?: number } }
+            const status = axiosErr?.response?.status
+            if (status === 401) {
+              get().auth.reset()
+              return false
+            }
+            // Jika gagal karena offline/jaringan atau error sementara server (5xx / 429),
+            // biarkan pengguna tetap masuk jika token lokal masih sah agar tidak memicu loop redirect /sign-in
+            if (!axiosErr?.response || status === 429 || (typeof status === 'number' && status >= 500)) {
+              // eslint-disable-next-line no-console
+              console.warn(
+                '[Auth] Gagal memverifikasi sesi ke server (jaringan/gangguan sementara), gunakan status lokal:',
+                error
+              )
+              return get().auth.isAuthenticated()
+            }
+            get().auth.reset()
+            return false
+          } finally {
+            inFlightVerifySession = null
           }
-          // Jika gagal karena offline/jaringan atau error sementara server (5xx / 429),
-          // biarkan pengguna tetap masuk jika token lokal masih sah agar tidak memicu loop redirect /sign-in
-          if (!axiosErr?.response || status === 429 || (typeof status === 'number' && status >= 500)) {
-            // eslint-disable-next-line no-console
-            console.warn(
-              '[Auth] Gagal memverifikasi sesi ke server (jaringan/gangguan sementara), gunakan status lokal:',
-              error
-            )
-            return get().auth.isAuthenticated()
-          }
-          get().auth.reset()
-          return false
-        }
+        })()
+
+        inFlightVerifySession = runVerify
+        return runVerify
       },
 
       isAuthenticated: () => {

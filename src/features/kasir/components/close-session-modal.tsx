@@ -138,13 +138,12 @@ const CloseSessionModalBody: React.FC<CloseSessionModalProps> = ({
   const totalTunai = rekap?.totalTunai
   const totalSaldo = rekap?.totalSaldo
 
-  // Kas tunai seharusnya: selalu bersumber dari kalkulasi otoritatif rekap/sesi server (C.2d),
-  // bukan dari snapshot localStorage agar tidak basi jika rekap berubah
+  // Kas tunai seharusnya: utamakan totalTunai server; bila belum ada namun totalSaldo tersedia, kurangi non-tunai
   const kasSeharusnya =
     rekap?.totalTunai ??
-    rekap?.totalBersih ??
-    sesi?.totalBersih ??
-    0
+    (rekap?.totalSaldo !== undefined
+      ? Math.max(0, (rekap.totalBersih ?? 0) - rekap.totalSaldo)
+      : (rekap?.totalBersih ?? sesi?.totalBersih ?? 0))
 
   // Selisih = Uang Fisik Diinput - Kas Tunai Seharusnya
   const selisih = cashValue - kasSeharusnya

@@ -48,8 +48,6 @@ import { TitikKasirFormModal } from './titik-kasir-form-modal'
 import type { TitikKasir, TitikKasirFormValues } from './types'
 
 export const TitikKasirPage: React.FC = () => {
-  const { fetchTitikKasir } = usePengaturanStore()
-
   const [titikList, setTitikList] = useState<TitikKasir[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -73,7 +71,7 @@ export const TitikKasirPage: React.FC = () => {
       setLoadError(null)
       const data = await pengaturanApi.getTitikKasirList()
       setTitikList(data)
-      await fetchTitikKasir()
+      usePengaturanStore.setState({ titikKasirList: data })
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } }
       const msg = errorObj.response?.data?.message || 'Gagal memuat daftar titik kasir dari server'
@@ -82,7 +80,7 @@ export const TitikKasirPage: React.FC = () => {
     } finally {
       setLoading(false)
     }
-  }, [fetchTitikKasir])
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -93,9 +91,9 @@ export const TitikKasirPage: React.FC = () => {
         const data = await pengaturanApi.getTitikKasirList()
         if (isMounted) {
           setTitikList(data)
+          usePengaturanStore.setState({ titikKasirList: data })
           setLoading(false)
         }
-        await fetchTitikKasir()
       } catch (err: unknown) {
         if (isMounted) {
           const errorObj = err as { response?: { data?: { message?: string } } }
@@ -111,7 +109,7 @@ export const TitikKasirPage: React.FC = () => {
     return () => {
       isMounted = false
     }
-  }, [fetchTitikKasir])
+  }, [])
 
   // Filtered List
   const filteredList = useMemo(() => {
@@ -202,7 +200,7 @@ export const TitikKasirPage: React.FC = () => {
       setTitikList((prev) => prev.filter((item) => item.id !== idToDelete))
       toast.success(`Titik kasir "${namaToDelete}" berhasil dihapus`)
       setDeletingItem(null)
-      await fetchTitikKasir()
+      await loadData()
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } }
       const msg = errorObj.response?.data?.message || 'Gagal menghapus titik kasir'

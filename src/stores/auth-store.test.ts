@@ -500,4 +500,32 @@ describe('useAuthStore', () => {
     expect(useAuthStore.getState().auth.user).toBeNull()
     get403Spy.mockRestore()
   })
+
+  it('verifySession menduplikasi-ulang (dedup) panggilan paralel agar /api/auth/me hanya dipanggil 1 kali', async () => {
+    const useAuthStore = await importAuthStore()
+    const expFuture = Math.floor(Date.now() / 1000) + 3600
+    const validJwt = `header.${btoa(JSON.stringify({ exp: expFuture }))}.sig`
+    useAuthStore.getState().auth.setAccessToken(validJwt)
+
+    let resolveMe: (v: unknown) => void = () => {}
+    const pendingMe = new Promise((resolve) => {
+      resolveMe = resolve
+    })
+    const getSpy = vi.spyOn(apiClient, 'get').mockReturnValue(pendingMe as never)
+
+    const p1 = useAuthStore.getState().auth.verifySession()
+    const p2 = useAuthStore.getState().auth.verifySession()
+    const p3 = useAuthStore.getState().auth.verifySession()
+
+    expect(getSpy).toHaveBeenCalledTimes(1)
+
+    resolveMe({
+      status: 200,
+      data: { code: 200, data: { userId: '1', peran: 'ADMIN_SEKOLAH' } },
+    })
+
+    const results = await Promise.all([p1, p2, p3])
+    expect(results).toEqual([true, true, true])
+    getSpy.mockRestore()
+  })
 })

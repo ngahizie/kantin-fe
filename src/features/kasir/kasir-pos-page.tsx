@@ -89,6 +89,7 @@ export const KasirPosPage: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false)
   const processingLockRef = useRef(false)
   const tapCompletedRef = useRef(false)
+  const isPendingConfirmFlowRef = useRef(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const { items, addItem, getItemQty, totalItems, totalHarga, clearCart, setCartOwner } =
@@ -155,6 +156,7 @@ export const KasirPosPage: React.FC = () => {
       const nextReceipt = buildReceiptData(confirmed, snapshotItems, 'SALDO')
       playSuccess()
       tapCompletedRef.current = false
+      isPendingConfirmFlowRef.current = true
       setReceiptModalOpen(false)
       setReceiptData(nextReceipt)
       setSuccessData(confirmed)
@@ -195,8 +197,17 @@ export const KasirPosPage: React.FC = () => {
     return () => unsubscribe()
   }, [fetchPengaturan])
 
-  // Cek apakah waktu saat ini telah melewati batas jam tutup kasir otomatis
+  // Cek apakah waktu saat ini telah melewati batas jam tutup kasir otomatis (diperbarui tiap menit)
+  const [minuteTick, setMinuteTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMinuteTick((t) => t + 1)
+    }, 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
   const isPastClosingTime = useMemo(() => {
+    void minuteTick
     const jamTutup = pengaturan.jamTutupOtomatis || '23:59'
     const [targetH, targetM] = jamTutup.split(':').map(Number)
     if (isNaN(targetH) || isNaN(targetM)) return false
@@ -204,7 +215,7 @@ export const KasirPosPage: React.FC = () => {
     const currentMinutes = now.getHours() * 60 + now.getMinutes()
     const targetMinutes = targetH * 60 + targetM
     return currentMinutes >= targetMinutes
-  }, [pengaturan.jamTutupOtomatis])
+  }, [pengaturan.jamTutupOtomatis, minuteTick])
 
   // Shortcut keyboard: tombol '/' untuk fokus input search, 'Escape' untuk bersihkan / blur
   useEffect(() => {
@@ -392,9 +403,11 @@ export const KasirPosPage: React.FC = () => {
 
         const nextReceipt = buildReceiptData(result, snapshotItems, 'SALDO')
 
-        // Transaksi Sukses
+        // Transaksi Sukses: kosongkan keranjang segera agar navigasi SPA di tengah countdown tidak menyisakan item terbayar
         playSuccess()
+        clearCart()
         tapCompletedRef.current = false
+        isPendingConfirmFlowRef.current = false
         setReceiptModalOpen(false)
         setReceiptData(nextReceipt)
         setSuccessData(result)
@@ -446,6 +459,7 @@ export const KasirPosPage: React.FC = () => {
       confirmedAlasanStokMinus,
       registerPendingTap,
       buildReceiptData,
+      clearCart,
       playSuccess,
       playError,
     ]
@@ -775,9 +789,13 @@ export const KasirPosPage: React.FC = () => {
   const handleTransactionComplete = useCallback(() => {
     if (tapCompletedRef.current) return
     tapCompletedRef.current = true
+    const wasPendingConfirm = isPendingConfirmFlowRef.current
+    isPendingConfirmFlowRef.current = false
     setStudentModalOpen(false)
     setSuccessData(null)
-    clearCart()
+    if (!wasPendingConfirm) {
+      clearCart()
+    }
     loadKatalogData()
     loadSesiData()
     setReceiptModalOpen(true)
@@ -846,7 +864,10 @@ export const KasirPosPage: React.FC = () => {
             }}
             onOpenCekSaldo={() => setCekSaldoOpen(true)}
             onOpenHistoryModal={() => setHistoryModalOpen(true)}
-            onOpenCloseSessionModal={() => setCloseSessionModalOpen(true)}
+            onOpenCloseSessionModal={() => {
+              void loadSesiData()
+              setCloseSessionModalOpen(true)
+            }}
           />
 
         {/* Area Scrollable Katalog Menu */}
