@@ -321,7 +321,7 @@ export const PengelolaDashboard: React.FC = () => {
               : 'text-amber-600 dark:text-amber-400 font-semibold'
           }
           subtext={`• ${totalMenuCount - activeMenuCount} nonaktif`}
-          href='/katalog/menu'
+          href='/menu'
         />
       </div>
 
