@@ -200,7 +200,7 @@ export const TitikKasirPage: React.FC = () => {
       setTitikList((prev) => prev.filter((item) => item.id !== idToDelete))
       toast.success(`Titik kasir "${namaToDelete}" berhasil dihapus`)
       setDeletingItem(null)
-      await fetchTitikKasir()
+      await loadData()
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } }
       const msg = errorObj.response?.data?.message || 'Gagal menghapus titik kasir'

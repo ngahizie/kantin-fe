@@ -168,16 +168,23 @@ type KatalogLookupResult = {
 }
 
 const KATALOG_LOOKUP_TTL_MS = 10_000
-let inFlightKatalogLookup: Promise<KatalogLookupResult> | null = null
-let cachedKatalogLookup: { data: KatalogLookupResult; expiresAt: number } | null = null
+let inFlightKatalogLookup: { key: string; promise: Promise<KatalogLookupResult> } | null = null
+let cachedKatalogLookup: { key: string; data: KatalogLookupResult; expiresAt: number } | null = null
 
 async function fetchKatalogLookup(): Promise<KatalogLookupResult> {
+  const { user, hasRole } = useAuthStore.getState().auth
+  const roleFromStore = useRoleStore.getState().currentRole
+  const cacheKey = `${user?.userId ?? 'anon'}:${user?.sekolahId ?? '0'}:${roleFromStore ?? 'none'}`
   const now = Date.now()
-  if (cachedKatalogLookup && now < cachedKatalogLookup.expiresAt) {
+  if (
+    cachedKatalogLookup &&
+    cachedKatalogLookup.key === cacheKey &&
+    now < cachedKatalogLookup.expiresAt
+  ) {
     return cachedKatalogLookup.data
   }
-  if (inFlightKatalogLookup) {
-    return inFlightKatalogLookup
+  if (inFlightKatalogLookup && inFlightKatalogLookup.key === cacheKey) {
+    return inFlightKatalogLookup.promise
   }
 
   const runLookup = (async (): Promise<KatalogLookupResult> => {
@@ -186,8 +193,6 @@ async function fetchKatalogLookup(): Promise<KatalogLookupResult> {
       { kategoriId: number; kategoriNama: string }
     >()
     const kategoriJumlahMap = new Map<number, number>()
-    const { user, hasRole } = useAuthStore.getState().auth
-    const roleFromStore = useRoleStore.getState().currentRole
     if (
       (user || roleFromStore) &&
       !hasRole(['admin', 'pengelola', 'tu', 'bendahara', 'kasir'])
@@ -250,16 +255,19 @@ async function fetchKatalogLookup(): Promise<KatalogLookupResult> {
     const result = { menuKategoriMap, kategoriJumlahMap }
     if (menuKategoriMap.size > 0 || kategoriJumlahMap.size > 0) {
       cachedKatalogLookup = {
+        key: cacheKey,
         data: result,
         expiresAt: Date.now() + KATALOG_LOOKUP_TTL_MS,
       }
     }
     return result
   })().finally(() => {
-    inFlightKatalogLookup = null
+    if (inFlightKatalogLookup?.key === cacheKey) {
+      inFlightKatalogLookup = null
+    }
   })
 
-  inFlightKatalogLookup = runLookup
+  inFlightKatalogLookup = { key: cacheKey, promise: runLookup }
   return runLookup
 }
 
